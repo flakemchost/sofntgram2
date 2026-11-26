@@ -14,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.sofnt.messenger.profile.SofntPhone;
 import com.sofnt.messenger.profile.localdata.ProfileData;
 import com.sofnt.messenger.profile.localdata.ProfileDataStore;
 
@@ -90,13 +91,13 @@ public class SofntValueSheet extends BottomSheet {
         TextView title = label(context, LocaleController.getString(R.string.SofntChangedBadge), 20, text, true);
         root.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 12, 21, 0));
 
-        String shownText = kind == KIND_USERNAME ? "@" + shown : "+" + shown;
+        String shownText = kind == KIND_USERNAME ? "@" + shown : SofntPhone.display(shown);
         TextView value = label(context, shownText, 24, text, true);
         root.addView(value, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 6, 21, 0));
 
         if (original != null && !original.isEmpty() && !original.equals(shown)) {
             String originalText = (kind == KIND_USERNAME ? LocaleController.getString(R.string.SofntOriginalUsername) : LocaleController.getString(R.string.SofntOriginalValue))
-                    + ": " + (kind == KIND_USERNAME ? "@" + original : "+" + original);
+                    + ": " + (kind == KIND_USERNAME ? "@" + original : SofntPhone.display(original));
             root.addView(label(context, originalText, 14, gray, false), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 4, 21, 0));
         }
 
@@ -138,7 +139,7 @@ public class SofntValueSheet extends BottomSheet {
         root.addView(label(context, LocaleController.getString(R.string.SofntYourValue), 13, gray, false),
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 22, 21, 0));
 
-        yourValue = label(context, kind == KIND_USERNAME ? "@" + shown : "+" + shown, 18, text, false);
+        yourValue = label(context, kind == KIND_USERNAME ? "@" + shown : SofntPhone.display(shown), 18, text, false);
         yourValue.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
         yourValue.setBackground(Theme.AdaptiveRipple.rect(Theme.getColor(Theme.key_listSelector, resourcesProvider), 10));
         root.addView(yourValue, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 4, 21, 0));
@@ -185,8 +186,12 @@ public class SofntValueSheet extends BottomSheet {
     private void save() {
         String typed = input.getVisibility() == View.VISIBLE ? input.getText().toString() : "";
         if (kind == KIND_PHONE) {
-            String digits = typed.replaceAll("\\D", "");
-            ProfileDataStore.edit(ownId).setPhone(digits.isEmpty() ? null : digits).apply();
+            String digits = SofntPhone.normalize(typed);
+            if (digits == null) {
+                android.widget.Toast.makeText(getContext(), LocaleController.getString(R.string.SofntPhoneInvalid), android.widget.Toast.LENGTH_LONG).show();
+                return; // stay in the sheet, nothing is saved
+            }
+            ProfileDataStore.edit(ownId).setPhone(digits).apply();
         } else {
             List<String> names = new ArrayList<>(ProfileDataStore.getOwn(ownId).secondUsernames);
             for (int i = 0; i < names.size(); i++) {

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.text.InputType;
 import android.widget.EditText;
 
+import com.sofnt.messenger.profile.SofntPhone;
 import com.sofnt.messenger.profile.localdata.ProfileDataStore;
 
 import org.telegram.messenger.LocaleController;
@@ -50,6 +51,10 @@ public final class SofntEditors {
     }
 
     public static void editPhone(BaseFragment fragment) {
+        editPhone(fragment, null);
+    }
+
+    private static void editPhone(BaseFragment fragment, String retryText) {
         Context context = fragment.getParentActivity();
         if (context == null) {
             return;
@@ -59,8 +64,8 @@ public final class SofntEditors {
         input.setInputType(InputType.TYPE_CLASS_PHONE);
         input.setSingleLine(true);
         input.setHint(LocaleController.getString(R.string.SofntPhoneHint));
-        String current = ProfileDataStore.getOwn(id).phone;
-        if (current != null) {
+        String current = retryText != null ? retryText : SofntPhone.display(SofntPhone.fromStored(ProfileDataStore.getOwn(id).phone));
+        if (current != null && !current.isEmpty()) {
             input.setText(current);
             input.setSelection(current.length());
         }
@@ -69,8 +74,14 @@ public final class SofntEditors {
         builder.setMessage(LocaleController.getString(R.string.SofntEditPhoneInfo));
         builder.setView(input);
         builder.setPositiveButton(LocaleController.getString(R.string.Save), (dialog, which) -> {
-            String digits = input.getText().toString().replaceAll("\\D", "");
-            ProfileDataStore.edit(id).setPhone(digits.isEmpty() ? null : digits).apply();
+            String typed = input.getText().toString();
+            String digits = SofntPhone.normalize(typed);
+            if (digits == null) {
+                android.widget.Toast.makeText(context, LocaleController.getString(R.string.SofntPhoneInvalid), android.widget.Toast.LENGTH_LONG).show();
+                editPhone(fragment, typed); // keep what the user typed and ask again
+                return;
+            }
+            ProfileDataStore.edit(id).setPhone(digits).apply();
         });
         builder.setNeutralButton(LocaleController.getString(R.string.SofntReset), (dialog, which) -> ProfileDataStore.edit(id).setPhone(null).apply());
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);

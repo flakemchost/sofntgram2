@@ -91,6 +91,12 @@ public final class SofntKeys {
     public static final String AUTO_LOCK_EVENT = reg("auto_lock_event", 0);             // FR-56: 0 timer only
     public static final String STREAMER_MODE = reg("streamer_mode", false);             // FR-57
 
+    // ---- Hide mode (FR-73): the app pretends to be another installed app
+    public static final String HIDE_ENABLED = reg("hide_enabled", false);
+    public static final String HIDE_PACKAGE = reg("hide_package", "");
+    public static final String HIDE_LABEL = reg("hide_label", "");
+    public static final String HIDE_ICON_HIDDEN = reg("hide_icon_hidden", false);
+
     // ---- Backup (FR-58)
     public static final String BACKUP_LAST_EXPORT = reg("backup_last_export", 0L);
 }

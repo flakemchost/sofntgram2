@@ -68,8 +68,8 @@ public final class DisplayResolver {
         if (SofntConfig.isStreamerMode()) {
             return new Value(HIDDEN_TEXT, Source.HIDDEN);
         }
-        String fake = dataFor(userId, isOwn).phone;
-        if (fake != null && !fake.isEmpty() && !fake.equals(realPhone)) {
+        String fake = SofntPhone.fromStored(dataFor(userId, isOwn).phone);
+        if (fake != null && !fake.equals(realPhone)) {
             return new Value(fake, Source.CHANGED);
         }
         return new Value(realPhone, Source.REAL);
@@ -77,8 +77,7 @@ public final class DisplayResolver {
 
     /** True when there is a changed phone for this profile (so the phone row must exist even if Telegram gives no number). */
     public static boolean hasChangedPhone(long userId, boolean isOwn) {
-        String fake = dataFor(userId, isOwn).phone;
-        return fake != null && !fake.isEmpty();
+        return SofntPhone.fromStored(dataFor(userId, isOwn).phone) != null;
     }
 
     /** @param realCount the number Telegram reports, or null when unknown */
@@ -115,7 +114,7 @@ public final class DisplayResolver {
      */
     public static List<Username> usernames(long userId, boolean isOwn, List<String> realUsernames) {
         List<Username> out = new ArrayList<>();
-        if (SofntConfig.isStreamerMode()) {
+        if (StreamerMask.active()) {
             return out;
         }
         if (realUsernames != null) {
@@ -140,10 +139,11 @@ public final class DisplayResolver {
 
     /** Real usernames as Telegram has them, then the ones that exist only in SoFntGram. Streamer mode hides the extra ones. */
     public static ArrayList<TLRPC.TL_username> withFakeUsernames(long userId, boolean isOwn, ArrayList<TLRPC.TL_username> real) {
-        ArrayList<TLRPC.TL_username> out = real == null ? new ArrayList<>() : new ArrayList<>(real);
-        if (SofntConfig.isStreamerMode()) {
-            return out;
+        // streamer mode: no username at all, neither the real extra ones nor the SoFntGram ones
+        if (StreamerMask.active()) {
+            return new ArrayList<>();
         }
+        ArrayList<TLRPC.TL_username> out = real == null ? new ArrayList<>() : new ArrayList<>(real);
         for (String name : dataFor(userId, isOwn).secondUsernames) {
             boolean duplicate = false;
             for (TLRPC.TL_username u : out) {

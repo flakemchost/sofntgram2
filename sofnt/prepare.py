@@ -100,9 +100,9 @@ sub_once(build_vars, r"SUPPORTS_PASSKEYS = true;", "SUPPORTS_PASSKEYS = false;")
 
 
 # 8. SoFntGram code hooks in the official sources (every patch is checked and skipped when already applied)
-def patch(path, old, new, marker, count=1):
+def patch(path, old, new, marker, count=1, skip_if=None):
     s = read(path)
-    if new in s:
+    if new in s or (skip_if and skip_if in s):
         return  # already applied
     if s.count(old) != count:
         sys.exit("prepare: expected %d x in %s, found %d: %s" % (count, path, s.count(old), old[:70].replace("\n", "\\n")))
@@ -122,7 +122,7 @@ PA = J + "ui/ProfileActivity.java"
 M = "sofntRow"
 patch(PA, "import org.telegram.ui.ActionBar.ActionBar;\n",
       "import org.telegram.ui.ActionBar.ActionBar;\n"
-      "import com.sofnt.messenger.SofntConfig;\nimport com.sofnt.messenger.profile.DisplayResolver;\n"
+      "import com.sofnt.messenger.SofntConfig;\nimport com.sofnt.messenger.profile.DisplayResolver;\nimport com.sofnt.messenger.profile.StreamerMask;\n"
       "import com.sofnt.messenger.profile.SofntUsername;\nimport com.sofnt.messenger.ui.SofntEditors;\nimport com.sofnt.messenger.ui.SofntSettingsActivity;\nimport com.sofnt.messenger.ui.SofntValueSheet;\n", M)
 patch(PA, "    private int chatRow;\n", "    private int chatRow;\n    private int sofntRow;\n", M)
 patch(PA, "        chatRow = -1;\n", "        chatRow = -1;\n        sofntRow = -1;\n", M)
@@ -160,7 +160,7 @@ patch(PA, "                        } else if (user != null && !TextUtils.isEmpty
       "                        } else if (user != null && !(shownPhone = DisplayResolver.phone(user.id, user.id == UserConfig.getInstance(currentAccount).getClientUserId(), user.phone)).isHidden() && !TextUtils.isEmpty(shownPhone.text)) {\n                            text = PhoneFormat.getInstance().format(\"+\" + shownPhone.text);\n                            phoneNumber = shownPhone.text;\n", M)
 patch(PA, "                        if (user != null && user.phone != null && user.phone.length() != 0) {\n                            value = PhoneFormat.getInstance().format(\"+\" + user.phone);\n                        } else {\n                            value = LocaleController.getString(R.string.NumberUnknown);\n                        }\n",
       "                        DisplayResolver.Value shownNumber = user == null ? null : DisplayResolver.phone(user.id, true, user.phone);\n"
-      "                        if (SofntConfig.isStreamerMode()) {\n                            value = LocaleController.getString(R.string.PhoneHidden);\n"
+      "                        if (SofntConfig.isStreamerMode()) {\n                            value = StreamerMask.MASK;\n"
       "                        } else if (shownNumber != null && !TextUtils.isEmpty(shownNumber.text)) {\n                            value = PhoneFormat.getInstance().format(\"+\" + shownNumber.text);\n"
       "                        } else {\n                            value = LocaleController.getString(R.string.NumberUnknown);\n                        }\n", M)
 
@@ -216,7 +216,7 @@ patch(PA, "    private void updateRowsIds() {\n",
       "        SofntValueSheet.show(this, SofntValueSheet.KIND_PHONE, v.text, user.phone, user.id, own);\n"
       "        return true;\n    }\n\n"
       "    private void sofntRefresh() {\n        updateRowsIds();\n        if (listAdapter != null) {\n            listAdapter.notifyDataSetChanged();\n        }\n    }\n\n"
-      "    private void updateRowsIds() {\n", M)
+      "    private void updateRowsIds() {\n", M, skip_if="private String sofntShownPhone(")
 
 
 # the Settings tab is SettingsActivity: our entry goes first
@@ -233,6 +233,121 @@ patch(SA, "            case 1:\n                presentSettingFragment(new UserI
 patch("TMessagesProj/build.gradle",
       "        multiDexEnabled true\n\n        externalNativeBuild {\n            cmake {\n                version '3.22.1'",
       "        multiDexEnabled true\n\n        ndk {\n            abiFilters \"arm64-v8a\"\n        }\n\n        externalNativeBuild {\n            cmake {\n                version '3.22.1'", M)
+
+# ---------------------------------------------------------------- streamer mode: every place that shows personal data
+import re as _re
+
+
+def rpatch(path, pattern, repl, flags=0, count=1, optional=False, skip_if=None):
+    """regex version of patch(); skip_if is a text that exists in the file only after the patch was applied"""
+    s = read(path)
+    if skip_if and skip_if in s:
+        return
+    new, n = _re.subn(pattern, repl, s, count=0 if count == 0 else count, flags=flags)
+    if n == 0:
+        if optional:
+            print("prepare: WARNING anchor not found in %s: %s" % (path, pattern[:60]))
+            return
+        sys.exit("prepare: regex not found in %s: %s" % (path, pattern[:60]))
+    write(path, new)
+
+
+PA = J + "ui/ProfileActivity.java"
+text = read(PA)
+if "sofntSensitiveRow" not in text:
+    # rows that must reveal nothing in streamer mode (only the ones this version of Telegram really has)
+    names = [n for n in ("phoneRow", "numberRow", "usernameRow", "setUsernameRow", "birthdayRow", "userInfoRow", "bioRow", "bizLocationRow")
+             if _re.search(r"position == " + n + r"\b", text)]
+    helper = ("    /** SoFntGram streamer mode: rows with personal data. Tap and hold do nothing on them while it is on. */\n"
+              "    private boolean sofntSensitiveRow(int position) {\n        return " + " || ".join("position == " + n for n in names) + ";\n    }\n\n")
+    # placed right before sofntShownPhone; the older helper patch is guarded by skip_if so it cannot run twice
+    patch(PA, "    private String sofntShownPhone(TLRPC.User user) {", helper + "    private String sofntShownPhone(TLRPC.User user) {", "sofntSensitiveRow")
+rpatch(PA, r"(\n    private boolean processOnClickOrPress\(final int position, final View view, final float x, final float y\) \{\n)",
+       r"\1        if (StreamerMask.active() && sofntSensitiveRow(position)) {\n            return true;\n        }\n",
+       skip_if="if (StreamerMask.active() && sofntSensitiveRow(position)) {")
+# phone in the profile
+patch(PA, "                        } else {\n                            text = LocaleController.getString(R.string.PhoneHidden);\n                            phoneNumber = null;\n",
+      "                        } else {\n                            text = StreamerMask.active() ? StreamerMask.MASK : LocaleController.getString(R.string.PhoneHidden);\n                            phoneNumber = null;\n",
+      "M", skip_if="text = StreamerMask.active() ? StreamerMask.MASK : LocaleController.getString(R.string.PhoneHidden)")
+# username: text, no link, no QR
+rpatch(PA, r'text = "@" \+ username;', 'text = StreamerMask.active() ? StreamerMask.MASK : "@" + username;', count=0,
+       skip_if='text = StreamerMask.active() ? StreamerMask.MASK : "@" + username;')
+rpatch(PA, r"if \(usernameObj != null && !usernameObj\.editable\) \{", "if (!StreamerMask.active() && usernameObj != null && !usernameObj.editable) {",
+       skip_if="if (!StreamerMask.active() && usernameObj != null")
+rpatch(PA, r"containsQr = !myProfile;", "containsQr = !myProfile && !StreamerMask.active();", count=0,
+       skip_if="containsQr = !myProfile && !StreamerMask.active();")
+# birthday: text and the gift hint that gives the date away
+rpatch(PA, r"(String text = UserInfoActivity\.birthdayString\(userFull\.birthday\);.*?)(\n(\s*)detailCell\.setTextAndValue\()",
+       r"\1\n\3if (StreamerMask.active()) {\n\3    text = StreamerMask.MASK;\n\3}\2", flags=_re.S,
+       skip_if="text = StreamerMask.MASK;")
+rpatch(PA, r"(containsGift = [^;\n]*today[^;\n]*);", r"\1 && !StreamerMask.active();", optional=True,
+       skip_if="&& !StreamerMask.active();\n")
+# bio
+patch(PA, "aboutLinkCell.setTextAndValue(userInfo.about, ", "aboutLinkCell.setTextAndValue(StreamerMask.text(userInfo.about), ", "M")
+patch(PA, "value = userInfo == null ? LocaleController.getString(R.string.Loading) : userInfo.about;",
+      "value = userInfo == null ? LocaleController.getString(R.string.Loading) : StreamerMask.text(userInfo.about);", "M")
+
+# the address card (business location)
+LC = J + "ui/Business/ProfileLocationCell.java"
+patch(LC, "textView1.setText(value.address);", "textView1.setText(com.sofnt.messenger.profile.StreamerMask.text(value.address));", "M")
+patch(LC, "if (value.geo_point != null) {", "if (value.geo_point != null && !com.sofnt.messenger.profile.StreamerMask.active()) {", "M")
+
+# top of the Settings tab: "phone . @username", also shows a number changed in SoFntGram
+SA = J + "ui/SettingsActivity.java"
+old_header = ('        if (user != null) {\n            sb.append(PhoneFormat.getInstance().format("+" + user.phone));\n        }\n'
+              '        final String username = UserObject.getPublicUsername(user);\n        if (username != null) {\n            sb.append(" \u2022 @").append(username);\n        }\n')
+new_header = ('        if (com.sofnt.messenger.profile.StreamerMask.active()) {\n'
+              '            sb.append(com.sofnt.messenger.profile.StreamerMask.MASK).append(" \u2022 ").append(com.sofnt.messenger.profile.StreamerMask.MASK);\n'
+              '        } else {\n'
+              '            if (user != null) {\n'
+              '                com.sofnt.messenger.profile.DisplayResolver.Value sofntPhone = com.sofnt.messenger.profile.DisplayResolver.phone(user.id, true, user.phone);\n'
+              '                sb.append(PhoneFormat.getInstance().format("+" + (sofntPhone.text != null ? sofntPhone.text : user.phone)));\n'
+              '            }\n'
+              '            final String username = UserObject.getPublicUsername(user);\n'
+              '            if (username != null) {\n'
+              '                sb.append(" \u2022 @").append(username);\n'
+              '            }\n'
+              '        }\n')
+patch(SA, old_header, new_header, "M")
+
+# the account screen
+UI = J + "ui/UserInfoActivity.java"
+rpatch(UI, r'PhoneFormat\.getInstance\(\)\.format\("\+" \+ user\.phone\)',
+       '(com.sofnt.messenger.profile.StreamerMask.active() ? com.sofnt.messenger.profile.StreamerMask.MASK : PhoneFormat.getInstance().format("+" + user.phone))',
+       optional=True, skip_if="StreamerMask.MASK : PhoneFormat.getInstance().format")
+rpatch(UI, r'(R\.drawable\.filled_birthday,\s*)(birthdayString\([^)]*\))',
+       r'\1(com.sofnt.messenger.profile.StreamerMask.active() ? com.sofnt.messenger.profile.StreamerMask.MASK : \2)',
+       optional=True, skip_if="StreamerMask.MASK : birthdayString")
+rpatch(UI, r'(bioEdit\.setText\(currentBio = userFull\.about\);)',
+       r'\1\n            if (com.sofnt.messenger.profile.StreamerMask.active()) {\n                bioEdit.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());\n            }',
+       optional=True, skip_if="setTransformationMethod(android.text.method.PasswordTransformationMethod")
+
+# the profile QR code shows the username: do not open it
+QR = J + "ui/QrShare/QrShareActivity.java"
+q = read(QR)
+if "StreamerMask" not in q:
+    if "public boolean onFragmentCreate() {" in q:
+        write(QR, q.replace("public boolean onFragmentCreate() {",
+                            "public boolean onFragmentCreate() {\n        if (com.sofnt.messenger.profile.StreamerMask.active()) {\n            return false;\n        }", 1))
+    else:
+        print("prepare: WARNING QrShareActivity has no onFragmentCreate")
+
+# ---------------------------------------------------------------- hide mode hooks
+NC = J + "messenger/NotificationsController.java"
+rpatch(NC, r"notificationManager\.notify\(", "com.sofnt.messenger.hide.DisguiseManager.notify(notificationManager, ", count=0,
+       skip_if="DisguiseManager.notify(notificationManager, ")
+AL = J + "messenger/ApplicationLoader.java"
+patch(AL, "com.sofnt.messenger.SofntCrashLog.install(this);\n", "com.sofnt.messenger.SofntCrashLog.install(this);\n        com.sofnt.messenger.hide.DisguiseManager.install(this);\n",
+      "M", skip_if="DisguiseManager.install(this)")
+MFX = "TMessagesProj/src/main/AndroidManifest.xml"
+mf = read(MFX)
+if "sofnt: launcher apps" not in mf:
+    mf2 = _re.sub(r"(\n\s*)<queries>", r'\1<uses-permission android:name="android.permission.SUBSTITUTE_NOTIFICATION_APP_NAME" />\1<queries>\1    <!-- sofnt: launcher apps are visible for hide mode -->\1    <intent>\1        <action android:name="android.intent.action.MAIN" />\1        <category android:name="android.intent.category.LAUNCHER" />\1    </intent>', mf, count=1)
+    if mf2 == mf:
+        print("prepare: WARNING no <queries> in the manifest")
+    else:
+        write(MFX, mf2)
+
 
 # app icons: SoFntGram first (colour and black-and-white), every icon selectable without Premium
 LI = J + "ui/LauncherIconController.java"

@@ -28,3 +28,17 @@
     <string name="SofntAlsoLeadsTo">Куда ещё ведёт</string>
     <string name="SofntNoOtherHolders">Других аккаунтов пока нет</string>
     <string name="SofntNoneSet">не задано</string>
+    <string name="SofntPhoneInvalid">Это не номер телефона. Допустимы цифры, + в самом начале, пробелы, дефисы и скобки, от 5 до 15 цифр.</string>
+    <string name="SofntHideHeader">Маскировка (hide)</string>
+    <string name="SofntHideMode">Режим hide</string>
+    <string name="SofntHideModeInfo">Приложение выглядит как другое установленное у тебя: название и картинка в списке недавних, название, картинка и текст уведомлений. Внутри Telegram ничего не меняется.</string>
+    <string name="SofntHideApp">Маскироваться под</string>
+    <string name="SofntHideRandom">Случайное приложение</string>
+    <string name="SofntHideNotChosen">выберется при включении</string>
+    <string name="SofntHideNoApps">Подходящих приложений не нашлось</string>
+    <string name="SofntHidePin">Добавить ярлык-прикрытие на главный экран</string>
+    <string name="SofntHidePinSent">Система просит добавить ярлык: подтверди</string>
+    <string name="SofntHidePinFail">Лаунчер не поддерживает закреплённые ярлыки</string>
+    <string name="SofntHideIcon">Скрыть значок SoFntGram</string>
+    <string name="SofntHideIconInfo">Включай только когда ярлык-прикрытие уже на главном экране: тогда это единственный способ открыть приложение из лаунчера.</string>
+    <string name="SofntHideChooseFirst">Сначала выбери приложение</string>

@@ -28,3 +28,17 @@
     <string name="SofntAlsoLeadsTo">Where else it leads</string>
     <string name="SofntNoOtherHolders">No other accounts yet</string>
     <string name="SofntNoneSet">not set</string>
+    <string name="SofntPhoneInvalid">Not a phone number. Use digits, optionally with + at the start, spaces, dashes and brackets, 5 to 15 digits.</string>
+    <string name="SofntHideHeader">Disguise (hide)</string>
+    <string name="SofntHideMode">Hide mode</string>
+    <string name="SofntHideModeInfo">The app looks like another app you have installed: name and picture in recent apps, name, picture and text of notifications. Nothing changes inside Telegram.</string>
+    <string name="SofntHideApp">Disguise as</string>
+    <string name="SofntHideRandom">Random app</string>
+    <string name="SofntHideNotChosen">chosen when you turn it on</string>
+    <string name="SofntHideNoApps">No suitable apps found</string>
+    <string name="SofntHidePin">Add the disguise shortcut to the home screen</string>
+    <string name="SofntHidePinSent">The system asks to add the shortcut: confirm it</string>
+    <string name="SofntHidePinFail">The launcher does not support pinned shortcuts</string>
+    <string name="SofntHideIcon">Hide the SoFntGram icon</string>
+    <string name="SofntHideIconInfo">Turn it on only after the disguise shortcut is on the home screen: then it is the only way to open the app from the launcher.</string>
+    <string name="SofntHideChooseFirst">Choose the app first</string>

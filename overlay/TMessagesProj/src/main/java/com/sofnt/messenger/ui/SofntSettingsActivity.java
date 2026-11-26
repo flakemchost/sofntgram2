@@ -5,12 +5,14 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.sofnt.messenger.SofntConfig;
 import com.sofnt.messenger.SofntKeys;
+import com.sofnt.messenger.hide.DisguiseManager;
 import com.sofnt.messenger.profile.localdata.ProfileData;
 import com.sofnt.messenger.profile.localdata.ProfileDataStore;
 
@@ -20,6 +22,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.HeaderCell;
@@ -29,6 +32,8 @@ import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
+
+import java.util.List;
 
 /**
  * SoFntGram settings screen. Written for SoFntGram on top of Telegram's own base classes.
@@ -51,6 +56,12 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
     private int usernamesRow;
     private int streamerRow;
     private int streamerInfoRow;
+    private int hideHeaderRow;
+    private int hideRow;
+    private int hideAppRow;
+    private int hidePinRow;
+    private int hideIconRow;
+    private int hideInfoRow;
     private int aboutHeaderRow;
     private int versionRow;
     private int aboutInfoRow;
@@ -84,6 +95,12 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         usernamesRow = rowCount++;
         streamerRow = rowCount++;
         streamerInfoRow = rowCount++;
+        hideHeaderRow = rowCount++;
+        hideRow = rowCount++;
+        hideAppRow = rowCount++;
+        hidePinRow = rowCount++;
+        hideIconRow = rowCount++;
+        hideInfoRow = rowCount++;
         aboutHeaderRow = rowCount++;
         versionRow = rowCount++;
         aboutInfoRow = rowCount++;
@@ -123,6 +140,18 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(enabled);
                 }
+            } else if (position == hideRow) {
+                toggleHide(view);
+            } else if (position == hideAppRow) {
+                chooseDisguise();
+            } else if (position == hidePinRow) {
+                pinDisguise();
+            } else if (position == hideIconRow) {
+                boolean hide = !SofntConfig.getBoolean(SofntKeys.HIDE_ICON_HIDDEN);
+                DisguiseManager.setLauncherIconVisible(getParentActivity(), !hide);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(hide);
+                }
             }
         });
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
@@ -141,6 +170,79 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         return UserConfig.getInstance(currentAccount).getClientUserId();
     }
 
+    private void toggleHide(View view) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        if (DisguiseManager.isEnabled()) {
+            SofntConfig.put(SofntKeys.HIDE_ENABLED, false);
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(false);
+            }
+            return;
+        }
+        DisguiseManager.App app = DisguiseManager.current(getParentActivity());
+        if (app == null) {
+            app = DisguiseManager.random(getParentActivity());
+            DisguiseManager.choose(app);
+        }
+        if (app == null) {
+            Toast.makeText(getParentActivity(), LocaleController.getString(R.string.SofntHideNoApps), Toast.LENGTH_LONG).show();
+            return;
+        }
+        SofntConfig.put(SofntKeys.HIDE_ENABLED, true);
+        DisguiseManager.applyToActivity(getParentActivity());
+        if (view instanceof TextCheckCell) {
+            ((TextCheckCell) view).setChecked(true);
+        }
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
+    }
+
+    private void chooseDisguise() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final List<DisguiseManager.App> apps = DisguiseManager.candidates(getParentActivity());
+        if (apps.isEmpty()) {
+            Toast.makeText(getParentActivity(), LocaleController.getString(R.string.SofntHideNoApps), Toast.LENGTH_LONG).show();
+            return;
+        }
+        CharSequence[] items = new CharSequence[apps.size() + 1];
+        items[0] = LocaleController.getString(R.string.SofntHideRandom);
+        for (int i = 0; i < apps.size(); i++) {
+            items[i + 1] = apps.get(i).label;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
+        builder.setTitle(LocaleController.getString(R.string.SofntHideApp));
+        builder.setItems(items, (dialog, which) -> {
+            DisguiseManager.App picked = which == 0 ? apps.get(new java.util.Random().nextInt(apps.size())) : apps.get(which - 1);
+            DisguiseManager.choose(picked);
+            if (DisguiseManager.isEnabled()) {
+                DisguiseManager.applyToActivity(getParentActivity());
+            }
+            if (adapter != null) {
+                adapter.notifyDataSetChanged();
+            }
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    private void pinDisguise() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        DisguiseManager.App app = DisguiseManager.current(getParentActivity());
+        if (app == null) {
+            Toast.makeText(getParentActivity(), LocaleController.getString(R.string.SofntHideChooseFirst), Toast.LENGTH_LONG).show();
+            return;
+        }
+        boolean ok = DisguiseManager.pinShortcut(getParentActivity(), app);
+        Toast.makeText(getParentActivity(), LocaleController.getString(ok ? R.string.SofntHidePinSent : R.string.SofntHidePinFail), Toast.LENGTH_LONG).show();
+    }
+
     private class ListAdapter extends RecyclerListView.SelectionAdapter {
 
         private final Context context;
@@ -157,18 +259,18 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == phoneRow || position == usernamesRow || position == streamerRow;
+            return position == phoneRow || position == usernamesRow || position == streamerRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow;
         }
 
         @Override
         public int getItemViewType(int position) {
-            if (position == profileHeaderRow || position == aboutHeaderRow) {
+            if (position == profileHeaderRow || position == aboutHeaderRow || position == hideHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == streamerRow) {
+            } else if (position == streamerRow || position == hideRow || position == hideIconRow) {
                 return TYPE_CHECK;
-            } else if (position == phoneRow || position == usernamesRow || position == versionRow) {
+            } else if (position == phoneRow || position == usernamesRow || position == versionRow || position == hideAppRow || position == hidePinRow) {
                 return TYPE_VALUE;
-            } else if (position == streamerInfoRow || position == aboutInfoRow) {
+            } else if (position == streamerInfoRow || position == aboutInfoRow || position == hideInfoRow) {
                 return TYPE_INFO;
             }
             return TYPE_SHADOW;
@@ -208,20 +310,34 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                     HeaderCell cell = (HeaderCell) holder.itemView;
                     cell.setText(position == profileHeaderRow
                             ? LocaleController.getString(R.string.SofntSettingsProfile)
+                            : position == hideHeaderRow
+                            ? LocaleController.getString(R.string.SofntHideHeader)
                             : LocaleController.getString(R.string.SofntSettingsAbout));
                     break;
                 }
                 case TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
-                    cell.setTextAndCheck(LocaleController.getString(R.string.SofntStreamerMode), SofntConfig.isStreamerMode(), false);
+                    if (position == hideRow) {
+                        cell.setTextAndCheck(LocaleController.getString(R.string.SofntHideMode), DisguiseManager.isEnabled(), false);
+                    } else if (position == hideIconRow) {
+                        cell.setTextAndCheck(LocaleController.getString(R.string.SofntHideIcon), SofntConfig.getBoolean(SofntKeys.HIDE_ICON_HIDDEN), false);
+                    } else {
+                        cell.setTextAndCheck(LocaleController.getString(R.string.SofntStreamerMode), SofntConfig.isStreamerMode(), false);
+                    }
                     break;
                 }
                 case TYPE_VALUE: {
                     TextCell cell = (TextCell) holder.itemView;
                     if (position == phoneRow) {
                         ProfileData data = ProfileDataStore.getOwn(ownId());
-                        String shown = data.phone != null && !data.phone.isEmpty() ? "+" + data.phone : LocaleController.getString(R.string.SofntPhoneAsTelegram);
+                        String clean = com.sofnt.messenger.profile.SofntPhone.fromStored(data.phone);
+                        String shown = clean != null ? com.sofnt.messenger.profile.SofntPhone.display(clean) : LocaleController.getString(R.string.SofntPhoneAsTelegram);
                         cell.setTextAndValue(LocaleController.getString(R.string.SofntEditPhone), shown, false);
+                    } else if (position == hideAppRow) {
+                        String label = SofntConfig.getString(SofntKeys.HIDE_LABEL);
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntHideApp), label.isEmpty() ? LocaleController.getString(R.string.SofntHideNotChosen) : label, false);
+                    } else if (position == hidePinRow) {
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntHidePin), "", false);
                     } else if (position == usernamesRow) {
                         ProfileData data = ProfileDataStore.getOwn(ownId());
                         StringBuilder names = new StringBuilder();
@@ -243,6 +359,8 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                     cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                     cell.setText(position == streamerInfoRow
                             ? LocaleController.getString(R.string.SofntStreamerModeInfo)
+                            : position == hideInfoRow
+                            ? LocaleController.getString(R.string.SofntHideModeInfo) + "\n\n" + LocaleController.getString(R.string.SofntHideIconInfo)
                             : LocaleController.getString(R.string.SofntAboutInfo));
                     break;
                 }
