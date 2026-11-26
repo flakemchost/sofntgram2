@@ -319,8 +319,8 @@ rpatch(UI, r'(R\.drawable\.filled_birthday,\s*)(birthdayString\([^)]*\))',
        r'\1(com.sofnt.messenger.profile.StreamerMask.active() ? com.sofnt.messenger.profile.StreamerMask.MASK : \2)',
        optional=True, skip_if="StreamerMask.MASK : birthdayString")
 rpatch(UI, r'(bioEdit\.setText\(currentBio = userFull\.about\);)',
-       r'\1\n            if (com.sofnt.messenger.profile.StreamerMask.active()) {\n                bioEdit.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());\n            }',
-       optional=True, skip_if="setTransformationMethod(android.text.method.PasswordTransformationMethod")
+       r'\1\n            if (com.sofnt.messenger.profile.StreamerMask.active()) {\n                bioEdit.editText.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());\n            }',
+       optional=True, skip_if="editText.setTransformationMethod(android.text.method.PasswordTransformationMethod")
 
 # the profile QR code shows the username: do not open it
 QR = J + "ui/QrShare/QrShareActivity.java"
