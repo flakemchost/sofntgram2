@@ -69,8 +69,8 @@ public final class DisplayResolver {
             return new Value(HIDDEN_TEXT, Source.HIDDEN);
         }
         String fake = SofntPhone.fromStored(dataFor(userId, isOwn).phone);
-        if (fake != null && !fake.equals(realPhone)) {
-            return new Value(fake, Source.CHANGED);
+        if (fake != null && !SofntPhone.digits(fake).equals(SofntPhone.digits(realPhone))) {
+            return new Value(fake, Source.CHANGED); // shown exactly as it was typed
         }
         return new Value(realPhone, Source.REAL);
     }

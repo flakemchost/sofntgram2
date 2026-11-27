@@ -101,9 +101,10 @@ public class ProfileDataStore {
     // ---------- who else carries a value (used by the "changed in SoFntGram" sheet)
 
     /** Telegram ids of known profiles (own accounts and cached ones) that show this phone number; excludeUserId is skipped. */
-    public static List<Long> findHoldersOfPhone(String digits, long excludeUserId) {
+    public static List<Long> findHoldersOfPhone(String phoneText, long excludeUserId) {
+        String digits = com.sofnt.messenger.profile.SofntPhone.digits(phoneText);
         List<Long> out = new ArrayList<>();
-        if (digits == null || digits.isEmpty()) {
+        if (digits.isEmpty()) {
             return out;
         }
         collectHolders(ownPrefs(), true, digits, null, excludeUserId, out);
@@ -149,7 +150,7 @@ public class ProfileDataStore {
             ProfileData d = isOwn ? getOwn(id) : getRemote(id);
             boolean match = false;
             if (phone != null) {
-                match = phone.equals(d.phone);
+                match = phone.equals(com.sofnt.messenger.profile.SofntPhone.digits(d.phone));
             } else if (username != null) {
                 for (String name : d.secondUsernames) {
                     if (name.equalsIgnoreCase(username)) {

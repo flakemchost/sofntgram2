@@ -1,86 +1,91 @@
 package com.sofnt.messenger.profile;
 
 /**
- * Phone numbers typed by the user. Accepts the usual ways of writing a number
- * ("+7 (777) 123-45-67", "8-777-123-45-67", "77771234567") and stores only the digits.
- * The plus sign is added when the number is shown, so it can never be doubled.
+ * Phone numbers typed by the user. The number is saved and shown exactly as it was typed,
+ * for example "+7 (777) 123-45-67": spaces, dashes, brackets, dots, slashes and other signs are kept.
+ * Only a few things are checked: no letters, a plus only at the very start, balanced brackets,
+ * and 5 to 15 digits. A number typed with digits only gets one plus in front.
  */
 public final class SofntPhone {
 
     public static final int MIN_DIGITS = 5;
     public static final int MAX_DIGITS = 15; // E.164
+    public static final int MAX_LENGTH = 40;
 
     private SofntPhone() {}
 
     /**
-     * @return the digits of a valid number, or null if the text is empty or is not a phone number:
-     * a letter or another character, a plus anywhere but the very start, unbalanced brackets, a wrong number of digits.
+     * @return the number as it will be shown, or null if the text is empty or is not a phone number.
      */
     public static String normalize(String input) {
         if (input == null) {
             return null;
         }
-        String s = input.trim();
-        if (s.isEmpty()) {
+        String s = input.replace('\u00A0', ' ').trim();
+        if (s.isEmpty() || s.length() > MAX_LENGTH) {
             return null;
         }
-        StringBuilder digits = new StringBuilder();
+        int digits = 0;
         int depth = 0;
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             if (c >= '0' && c <= '9') {
-                digits.append(c);
+                digits++;
             } else if (c == '+') {
                 if (i != 0) {
                     return null; // the plus is only allowed first
                 }
             } else if (c == '(') {
                 depth++;
-                if (depth > 1) {
-                    return null; // no nested brackets
-                }
             } else if (c == ')') {
                 depth--;
                 if (depth < 0) {
                     return null;
                 }
-            } else if (c == '-' || c == ' ' || c == '\u00A0') {
-                // separators are dropped
-            } else {
-                return null; // letters and any other symbol
+            } else if (Character.isLetter(c) || Character.isISOControl(c) || Character.isSurrogate(c)) {
+                return null; // letters, control characters, emoji
             }
+            // any other sign (space, - . / , * # and so on) is kept as typed
         }
-        if (depth != 0) {
+        if (depth != 0 || digits < MIN_DIGITS || digits > MAX_DIGITS) {
             return null;
         }
-        String d = digits.toString();
-        if (d.startsWith("00")) {
-            d = d.substring(2); // 0049... is the same as +49...
-        }
-        return d.length() >= MIN_DIGITS && d.length() <= MAX_DIGITS ? d : null;
+        return display(s);
     }
 
-    /** Numbers saved by earlier versions (digits only, maybe with a plus): returns clean digits or null when unusable. */
-    public static String fromStored(String stored) {
-        if (stored == null) {
-            return null;
+    /** Only the digits of a number, for comparing and for dialing. */
+    public static String digits(String text) {
+        if (text == null) {
+            return "";
         }
         StringBuilder d = new StringBuilder();
-        for (int i = 0; i < stored.length(); i++) {
-            char c = stored.charAt(i);
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
             if (c >= '0' && c <= '9') {
                 d.append(c);
             }
         }
-        return d.length() >= MIN_DIGITS && d.length() <= MAX_DIGITS ? d.toString() : null;
+        return d.toString();
     }
 
-    /** The number as text: always exactly one plus. */
-    public static String display(String digits) {
-        if (digits == null || digits.isEmpty()) {
+    /** What is saved (also numbers saved by earlier versions, digits only): the text to show, or null when unusable. */
+    public static String fromStored(String stored) {
+        return normalize(stored);
+    }
+
+    /** The text as shown: as typed; a number written with digits only gets exactly one plus. */
+    public static String display(String text) {
+        if (text == null || text.isEmpty()) {
             return "";
         }
-        String d = digits.startsWith("+") ? digits.substring(1) : digits;
-        return "+" + d;
+        boolean onlyDigits = true;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < '0' || c > '9') {
+                onlyDigits = false;
+                break;
+            }
+        }
+        return onlyDigits ? "+" + text : text;
     }
 }

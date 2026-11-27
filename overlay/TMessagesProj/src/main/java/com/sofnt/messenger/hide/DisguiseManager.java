@@ -4,17 +4,15 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Application;
 import android.app.Notification;
+import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.ShortcutInfo;
-import android.content.pm.ShortcutManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.Icon;
 import android.os.Bundle;
 
 import androidx.core.app.NotificationManagerCompat;
@@ -125,6 +123,7 @@ public final class DisguiseManager {
     public static void choose(App app) {
         SofntConfig.put(SofntKeys.HIDE_PACKAGE, app == null ? "" : app.pkg);
         SofntConfig.put(SofntKeys.HIDE_LABEL, app == null ? "" : app.label);
+        updateWidgets(ApplicationLoader.applicationContext);
     }
 
     public static Drawable icon(Context context, App app) {
@@ -152,6 +151,7 @@ public final class DisguiseManager {
         application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
             @Override
             public void onActivityResumed(Activity activity) {
+                healOnce(activity);
                 applyToActivity(activity);
             }
 
@@ -228,29 +228,55 @@ public final class DisguiseManager {
 
     // ------------------------------------------------------------- launcher
 
-    /** Asks the system to put a shortcut with the name and picture of the chosen app on the home screen. */
-    public static boolean pinShortcut(Context context, App app) {
+    /** Asks the system to put the launch widget on the home screen. */
+    public static boolean requestPinWidget(Context context) {
         try {
-            ShortcutManager sm = context.getSystemService(ShortcutManager.class);
-            if (sm == null || !sm.isRequestPinShortcutSupported() || app == null) {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            if (!manager.isRequestPinAppWidgetSupported()) {
                 return false;
             }
-            Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-            if (intent == null) {
-                return false;
-            }
-            intent.setAction(Intent.ACTION_MAIN);
-            Bitmap bmp = bitmap(icon(context, app), 192);
-            ShortcutInfo.Builder b = new ShortcutInfo.Builder(context, "sofnt_hide_" + app.pkg)
-                    .setShortLabel(app.label)
-                    .setLongLabel(app.label)
-                    .setIntent(intent);
-            if (bmp != null) {
-                b.setIcon(Icon.createWithBitmap(bmp));
-            }
-            return sm.requestPinShortcut(b.build(), null);
+            return manager.requestPinAppWidget(new ComponentName(context, SofntLaunchWidget.class), null, null);
         } catch (Throwable t) {
             return false;
+        }
+    }
+
+    public static boolean hasWidget(Context context) {
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            return manager.getAppWidgetIds(new ComponentName(context, SofntLaunchWidget.class)).length > 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Redraws the widgets: they show the picture of the chosen app. */
+    public static void updateWidgets(Context context) {
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, SofntLaunchWidget.class));
+            if (ids.length > 0) {
+                manager.updateAppWidget(ids, SofntLaunchWidget.build(context));
+            }
+        } catch (Throwable ignore) {
+            // best effort
+        }
+    }
+
+    private static boolean healed;
+
+    /** If the icon is switched off but there is no widget to open the app, the icon comes back. */
+    private static void healOnce(Context context) {
+        if (healed) {
+            return;
+        }
+        healed = true;
+        try {
+            if (SofntConfig.getBoolean(SofntKeys.HIDE_ICON_HIDDEN) && !hasWidget(context)) {
+                setLauncherIconVisible(context, true);
+            }
+        } catch (Throwable ignore) {
+            // best effort
         }
     }
 

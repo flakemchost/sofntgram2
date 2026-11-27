@@ -145,9 +145,13 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
             } else if (position == hideAppRow) {
                 chooseDisguise();
             } else if (position == hidePinRow) {
-                pinDisguise();
+                pinWidget();
             } else if (position == hideIconRow) {
                 boolean hide = !SofntConfig.getBoolean(SofntKeys.HIDE_ICON_HIDDEN);
+                if (hide && !DisguiseManager.hasWidget(getParentActivity())) {
+                    Toast.makeText(getParentActivity(), LocaleController.getString(R.string.SofntHideNeedWidget), Toast.LENGTH_LONG).show();
+                    return;
+                }
                 DisguiseManager.setLauncherIconVisible(getParentActivity(), !hide);
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(hide);
@@ -176,6 +180,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         }
         if (DisguiseManager.isEnabled()) {
             SofntConfig.put(SofntKeys.HIDE_ENABLED, false);
+            DisguiseManager.updateWidgets(getParentActivity());
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(false);
             }
@@ -192,6 +197,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         }
         SofntConfig.put(SofntKeys.HIDE_ENABLED, true);
         DisguiseManager.applyToActivity(getParentActivity());
+        DisguiseManager.updateWidgets(getParentActivity());
         if (view instanceof TextCheckCell) {
             ((TextCheckCell) view).setChecked(true);
         }
@@ -230,16 +236,11 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         showDialog(builder.create());
     }
 
-    private void pinDisguise() {
+    private void pinWidget() {
         if (getParentActivity() == null) {
             return;
         }
-        DisguiseManager.App app = DisguiseManager.current(getParentActivity());
-        if (app == null) {
-            Toast.makeText(getParentActivity(), LocaleController.getString(R.string.SofntHideChooseFirst), Toast.LENGTH_LONG).show();
-            return;
-        }
-        boolean ok = DisguiseManager.pinShortcut(getParentActivity(), app);
+        boolean ok = DisguiseManager.requestPinWidget(getParentActivity());
         Toast.makeText(getParentActivity(), LocaleController.getString(ok ? R.string.SofntHidePinSent : R.string.SofntHidePinFail), Toast.LENGTH_LONG).show();
     }
 

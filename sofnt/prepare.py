@@ -349,6 +349,42 @@ if "sofnt: launcher apps" not in mf:
         write(MFX, mf2)
 
 
+
+# ---------------------------------------------------------------- phone: shown exactly as typed; launch widget
+PA = J + "ui/ProfileActivity.java"
+patch(PA, 'text = PhoneFormat.getInstance().format("+" + shownPhone.text);\n                            phoneNumber = shownPhone.text;\n',
+      'text = shownPhone.isChanged() ? shownPhone.text : PhoneFormat.getInstance().format("+" + shownPhone.text);\n                            phoneNumber = com.sofnt.messenger.profile.SofntPhone.digits(shownPhone.text);\n',
+      "M", skip_if="phoneNumber = com.sofnt.messenger.profile.SofntPhone.digits(shownPhone.text)")
+patch(PA, 'value = PhoneFormat.getInstance().format("+" + shownNumber.text);',
+      'value = shownNumber.isChanged() ? shownNumber.text : PhoneFormat.getInstance().format("+" + shownNumber.text);',
+      "M", skip_if="value = shownNumber.isChanged() ?")
+patch(PA, "return v.text != null && !v.isHidden() ? v.text : user.phone;\n    }\n",
+      "return v.text != null && !v.isHidden() ? com.sofnt.messenger.profile.SofntPhone.digits(v.text) : user.phone;\n    }\n\n"
+      "    /** SoFntGram: the number as text, exactly as it is shown (for copying) */\n"
+      "    private String sofntShownPhoneText(TLRPC.User user) {\n"
+      "        DisplayResolver.Value v = DisplayResolver.phone(user.id, user.id == UserConfig.getInstance(currentAccount).getClientUserId(), user.phone);\n"
+      "        if (v.text == null || v.isHidden()) {\n            return \"+\" + user.phone;\n        }\n"
+      "        return v.isChanged() ? v.text : \"+\" + v.text;\n    }\n",
+      "M", skip_if="private String sofntShownPhoneText(")
+patch(PA, 'android.content.ClipData.newPlainText("label", "+" + sofntShownPhone(user))',
+      'android.content.ClipData.newPlainText("label", sofntShownPhoneText(user))', "M")
+patch(PA, "textToCopy = sofntShownPhone(user);\n", "textToCopy = sofntShownPhoneText(user);\n", "M")
+SA = J + "ui/SettingsActivity.java"
+patch(SA, 'sb.append(PhoneFormat.getInstance().format("+" + (sofntPhone.text != null ? sofntPhone.text : user.phone)));',
+      'sb.append(sofntPhone.isChanged() ? sofntPhone.text : PhoneFormat.getInstance().format("+" + user.phone));', "M")
+
+# the launch widget (opens the app without a launcher icon)
+MFW = "TMessagesProj/src/main/AndroidManifest.xml"
+mfw = read(MFW)
+if "SofntLaunchWidget" not in mfw:
+    receiver = ('    <receiver\n        android:name="com.sofnt.messenger.hide.SofntLaunchWidget"\n        android:exported="false">\n'
+                '        <intent-filter>\n            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n        </intent-filter>\n'
+                '        <meta-data\n            android:name="android.appwidget.provider"\n            android:resource="@xml/sofnt_widget_info" />\n    </receiver>\n\n')
+    head, sep, tail = mfw.rpartition("</application>")
+    if not sep:
+        sys.exit("prepare: no </application> in the manifest")
+    write(MFW, head + receiver + "    " + sep + tail)
+
 # app icons: SoFntGram first (colour and black-and-white), every icon selectable without Premium
 LI = J + "ui/LauncherIconController.java"
 patch(LI, 'DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault),',
