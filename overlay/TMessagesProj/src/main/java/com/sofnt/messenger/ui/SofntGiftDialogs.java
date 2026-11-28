@@ -15,10 +15,13 @@ import com.sofnt.messenger.gifts.app.SofntGifts;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 
@@ -227,8 +230,23 @@ public final class SofntGiftDialogs {
 
     // ------------------------------------------------------------------ texts
 
-    private static String author(long authorId, long own) {
-        return authorId == own ? s(R.string.SofntGiftAuthorYou) : "ID " + authorId;
+    /** "You" for your own gift, otherwise @username or the name when Telegram knows that user, otherwise the id. */
+    public static String author(long authorId, long own) {
+        if (authorId == own) {
+            return s(R.string.SofntGiftAuthorYou);
+        }
+        TLRPC.User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(authorId);
+        if (user != null) {
+            String username = UserObject.getPublicUsername(user);
+            if (username != null && !username.isEmpty()) {
+                return "@" + username;
+            }
+            String name = UserObject.getUserName(user);
+            if (name != null && !name.isEmpty()) {
+                return name;
+            }
+        }
+        return "ID " + authorId;
     }
 
     private static String details(Gift g, Combo c, int number, long own) {

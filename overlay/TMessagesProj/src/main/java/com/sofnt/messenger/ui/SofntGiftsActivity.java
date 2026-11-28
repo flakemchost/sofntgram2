@@ -9,13 +9,16 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.sofnt.messenger.gifts.Combo;
 import com.sofnt.messenger.gifts.Gift;
 import com.sofnt.messenger.gifts.GiftInstance;
 import com.sofnt.messenger.gifts.GiftZipImport;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
+import com.sofnt.messenger.gifts.SkinInfo;
 import com.sofnt.messenger.gifts.app.SofntGifts;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -33,7 +36,9 @@ import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 
+import java.io.File;
 import java.io.InputStream;
+import java.util.Map;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,6 +60,7 @@ public class SofntGiftsActivity extends BaseFragment {
     private static final int TYPE_ROW = 0;
     private static final int TYPE_INFO = 1;
     private static final int TYPE_SHADOW = 2;
+    private static final int TYPE_CARD = 3;
 
     private static final int ACTION_CATALOG = 1;
     private static final int ACTION_MINE = 2;
@@ -62,11 +68,23 @@ public class SofntGiftsActivity extends BaseFragment {
     private static final int ACTION_ADD_LINK = 4;
     private static final int ACTION_IMPORT = 5;
 
+    /** What a gift card shows. */
+    private static final class Card {
+        String name;
+        long authorId;
+        int number;          // 0 for a gift of the catalog
+        boolean backdrop;    // a gift of a collection has its color and pattern
+        int rgb;
+        File image;
+        File pattern;
+    }
+
     private static final class Item {
         final int type;
         final String title;
         final String value;
         final Object tag; // Integer action, String gift id, or GiftInstance
+        Card card;
 
         Item(int type, String title, String value, Object tag) {
             this.type = type;
@@ -113,7 +131,20 @@ public class SofntGiftsActivity extends BaseFragment {
         adapter = new ListAdapter(context);
         listView = new RecyclerListView(context);
         listView.setVerticalScrollBarEnabled(false);
-        listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
+        if (mode == MODE_HUB) {
+            listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
+        } else {
+            GridLayoutManager grid = new GridLayoutManager(context, 3);
+            grid.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+                @Override
+                public int getSpanSize(int position) {
+                    return position >= 0 && position < items.size() && items.get(position).type == TYPE_CARD ? 1 : 3;
+                }
+            });
+            listView.setLayoutManager(grid);
+            listView.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(16));
+            listView.setClipToPadding(false);
+        }
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((view, position) -> {
             if (position < 0 || position >= items.size()) {
@@ -164,8 +195,9 @@ public class SofntGiftsActivity extends BaseFragment {
                 List<GiftInstance> list = repo.readCollection(own);
                 Collections.sort(list, (a, b) -> Long.compare(b.addedAt, a.addedAt));
                 for (GiftInstance inst : list) {
-                    Gift g = repo.readGift(inst.giftId);
-                    built.add(new Item(TYPE_ROW, (g != null ? g.name : inst.giftId) + " #" + inst.number, "", inst));
+                    Item item = new Item(TYPE_CARD, null, null, inst);
+                    item.card = instanceCard(repo, inst);
+                    built.add(item);
                 }
                 if (list.isEmpty()) {
                     built.add(new Item(TYPE_INFO, str(R.string.SofntGiftsEmptyMine), null, null));
@@ -173,7 +205,9 @@ public class SofntGiftsActivity extends BaseFragment {
             } else {
                 List<Gift> source = mode == MODE_CREATED ? created : all;
                 for (Gift g : source) {
-                    built.add(new Item(TYPE_ROW, g.name, String.format(str(R.string.SofntGiftsVariants), g.combinationCount()), g.id));
+                    Item item = new Item(TYPE_CARD, null, null, g.id);
+                    item.card = giftCard(repo, g);
+                    built.add(item);
                 }
                 if (source.isEmpty()) {
                     built.add(new Item(TYPE_INFO, str(mode == MODE_CREATED ? R.string.SofntGiftsEmptyCreated : R.string.SofntGiftsEmptyCatalog), null, null));
@@ -187,6 +221,60 @@ public class SofntGiftsActivity extends BaseFragment {
                 }
             });
         });
+    }
+
+    /** A gift of the catalog: its standard skin on a plain card. */
+    private static Card giftCard(LocalGiftRepository repo, Gift g) {
+        Card c = new Card();
+        c.name = g.name;
+        c.authorId = g.authorId;
+        Map<String, SkinInfo> infos = repo.readSkinInfos(g);
+        Gift.SkinEntry chosen = null;
+        for (Gift.SkinEntry s : g.skins) {
+            SkinInfo i = infos.get(s.id);
+            if (i != null && i.isDefault) {
+                chosen = s;
+            }
+        }
+        if (chosen == null && !g.skins.isEmpty()) {
+            chosen = g.skins.get(0);
+        }
+        if (chosen != null && infos.get(chosen.id) != null) {
+            c.image = repo.skinCardFile(g.id, chosen, infos.get(chosen.id));
+        }
+        return c;
+    }
+
+    /** One gift of a collection: its own skin, color, pattern and number. */
+    private static Card instanceCard(LocalGiftRepository repo, GiftInstance inst) {
+        Card c = new Card();
+        c.number = inst.number;
+        Gift g = repo.readGift(inst.giftId);
+        if (g == null) {
+            c.name = inst.giftId;
+            return c;
+        }
+        c.name = g.name;
+        c.authorId = g.authorId;
+        Combo combo = inst.combo;
+        Map<String, SkinInfo> infos = repo.readSkinInfos(g);
+        for (Gift.SkinEntry s : g.skins) {
+            if (s.id.equals(combo.skin) && infos.get(s.id) != null) {
+                c.image = repo.skinCardFile(g.id, s, infos.get(s.id));
+            }
+        }
+        for (Gift.ColorEntry col : g.colors) {
+            if (col.id.equals(combo.color)) {
+                c.backdrop = true;
+                c.rgb = (col.r << 16) | (col.g << 8) | col.b;
+            }
+        }
+        for (Gift.PatternEntry p : g.patterns) {
+            if (p.id.equals(combo.pattern)) {
+                c.pattern = repo.patternFile(g.id, p);
+            }
+        }
+        return c;
     }
 
     private static String str(int res) {
@@ -317,7 +405,7 @@ public class SofntGiftsActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position >= 0 && position < items.size() && items.get(position).type == TYPE_ROW;
+            return position >= 0 && position < items.size() && (items.get(position).type == TYPE_ROW || items.get(position).type == TYPE_CARD);
         }
 
         @Override
@@ -336,11 +424,18 @@ public class SofntGiftsActivity extends BaseFragment {
                 case TYPE_INFO:
                     view = new TextInfoPrivacyCell(context);
                     break;
+                case TYPE_CARD:
+                    view = new GiftCardView(context);
+                    break;
                 default:
                     view = new ShadowSectionCell(context);
                     break;
             }
-            view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
+            RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT);
+            if (viewType == TYPE_CARD) {
+                lp.setMargins(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4));
+            }
+            view.setLayoutParams(lp);
             return new RecyclerListView.Holder(view);
         }
 
@@ -351,6 +446,9 @@ public class SofntGiftsActivity extends BaseFragment {
                 ((TextCell) holder.itemView).setTextAndValue(item.title, item.value == null ? "" : item.value, false);
             } else if (item.type == TYPE_INFO) {
                 ((TextInfoPrivacyCell) holder.itemView).setText(item.title);
+            } else if (item.type == TYPE_CARD && item.card != null) {
+                Card c = item.card;
+                ((GiftCardView) holder.itemView).bind(c.name, SofntGiftDialogs.author(c.authorId, ownId()), c.number, c.backdrop, c.rgb, c.image, c.pattern);
             }
         }
     }
