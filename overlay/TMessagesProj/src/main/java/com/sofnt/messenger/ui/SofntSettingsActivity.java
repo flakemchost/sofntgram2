@@ -57,6 +57,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
     private int starsRow;
     private int tonRow;
     private int giftsRow;
+    private int giftsSectionRow;
     private int streamerRow;
     private int streamerInfoRow;
     private int hideHeaderRow;
@@ -99,6 +100,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         starsRow = rowCount++;
         tonRow = rowCount++;
         giftsRow = rowCount++;
+        giftsSectionRow = rowCount++;
         streamerRow = rowCount++;
         streamerInfoRow = rowCount++;
         hideHeaderRow = rowCount++;
@@ -146,6 +148,8 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                 SofntEditors.editTon(this);
             } else if (position == giftsRow) {
                 SofntEditors.editGifts(this);
+            } else if (position == giftsSectionRow) {
+                presentFragment(new SofntGiftsActivity(SofntGiftsActivity.MODE_HUB));
             } else if (position == streamerRow) {
                 boolean enabled = !SofntConfig.isStreamerMode();
                 SofntConfig.put(SofntKeys.STREAMER_MODE, enabled);
@@ -272,7 +276,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == streamerRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow;
+            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow;
         }
 
         @Override
@@ -281,7 +285,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                 return TYPE_HEADER;
             } else if (position == streamerRow || position == hideRow || position == hideIconRow) {
                 return TYPE_CHECK;
-            } else if (position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == versionRow || position == hideAppRow || position == hidePinRow) {
+            } else if (position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == versionRow || position == hideAppRow || position == hidePinRow) {
                 return TYPE_VALUE;
             } else if (position == streamerInfoRow || position == aboutInfoRow || position == hideInfoRow) {
                 return TYPE_INFO;
@@ -355,6 +359,8 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                     } else if (position == giftsRow) {
                         Integer v = ProfileDataStore.getOwn(ownId()).giftsCount;
                         cell.setTextAndValue(LocaleController.getString(R.string.SofntEditGifts), v == null ? LocaleController.getString(R.string.SofntPhoneAsTelegram) : String.valueOf(v), false);
+                    } else if (position == giftsSectionRow) {
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntGifts), "", false);
                     } else if (position == hideAppRow) {
                         String label = SofntConfig.getString(SofntKeys.HIDE_LABEL);
                         cell.setTextAndValue(LocaleController.getString(R.string.SofntHideApp), label.isEmpty() ? LocaleController.getString(R.string.SofntHideNotChosen) : label, false);

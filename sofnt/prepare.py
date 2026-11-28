@@ -451,4 +451,24 @@ patch(PA, "setMediaCounterText(LocaleController.formatPluralStringComma(\"Profil
 patch(J + "ui/Gifts/ProfileGiftsContainer.java", "    public int getGiftsCount() {\n",
       "    public int getGiftsCount() {\n        final Integer sofntCount = " + SB + ".giftsCount(dialogId, currentAccount);\n        if (sofntCount != null) {\n            return sofntCount;\n        }\n        return getRealGiftsCount();\n    }\n\n    private int getRealGiftsCount() {\n", "M")
 
+# ---------------------------------------------------------------- gifts: sofnt.gram links
+# sofnt.gram is not a real domain: make it clickable in message text, and open it from Browser.openUrl before Telegram sees it
+patch(J + "messenger/AndroidUtilities.java",
+      "            gatherLinks(links, text, LinkifyPort.WEB_URL, new String[]{\"http://\", \"https://\", \"tg://\", \"tonsite://\"}, sUrlMatchFilter, internalOnly);\n        }\n        pruneOverlaps(links);\n",
+      "            gatherLinks(links, text, LinkifyPort.WEB_URL, new String[]{\"http://\", \"https://\", \"tg://\", \"tonsite://\"}, sUrlMatchFilter, internalOnly);\n"
+      "            java.util.regex.Matcher sofntGift = com.sofnt.messenger.gifts.app.SofntGiftLinks.PATTERN.matcher(text);\n"
+      "            while (sofntGift.find()) {\n"
+      "                LinkSpec sofntSpec = new LinkSpec();\n"
+      "                sofntSpec.url = sofntGift.group();\n"
+      "                sofntSpec.start = sofntGift.start();\n"
+      "                sofntSpec.end = sofntGift.end();\n"
+      "                links.add(sofntSpec);\n"
+      "            }\n"
+      "        }\n        pruneOverlaps(links);\n", "M", skip_if="SofntGiftLinks.PATTERN")
+patch(J + "messenger/browser/Browser.java",
+      "        if (context == null || uri == null) {\n            return;\n        }\n        if (!keepWebAuthTokens) {\n",
+      "        if (context == null || uri == null) {\n            return;\n        }\n"
+      "        if (com.sofnt.messenger.gifts.app.SofntGiftLinks.open(context, uri.toString())) {\n            return;\n        }\n"
+      "        if (!keepWebAuthTokens) {\n", "M", skip_if="SofntGiftLinks.open")
+
 print("prepare: done")
