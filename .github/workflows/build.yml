@@ -36,6 +36,11 @@ jobs:
           cache: gradle
           cache-dependency-path: "tg/**/*.gradle*"
 
+      - name: gift core tests
+        run: |
+          git clone --depth 1 https://github.com/stleary/JSON-java "$RUNNER_TEMP/json-java"
+          JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_gifts.sh
+
       - name: accept licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
