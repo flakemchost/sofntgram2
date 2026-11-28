@@ -406,4 +406,49 @@ alias = ('        <activity-alias\n            android:enabled="false"\n        
 vintage = '        <activity-alias\n            android:enabled="false"\n            android:name="org.telegram.messenger.VintageIcon"'
 patch(MF, vintage, alias % ("SofntMonoIcon", "sofnt_mono", "sofnt_mono") + alias % ("SofntMonoLightIcon", "sofnt_mono_light", "sofnt_mono_light") + vintage, "SofntMonoIcon")
 
+# ---------------------------------------------------------------- FR-3, FR-4, FR-5: Stars, Gram/TON and gifts count shown as set in SoFntGram
+# Display only: balance checks before paying or sending a gift keep using Telegram's real balance.
+SB = "com.sofnt.messenger.profile.SofntBalances"
+TS = "org.telegram.tgnet.tl.TL_stars.StarsAmount"
+SA = J + "ui/SettingsActivity.java"
+PA = J + "ui/ProfileActivity.java"
+patch(SA, "            long balance = c.getBalance().amount;\n            items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : \"\"));\n",
+      "            final " + TS + " sofntStars = " + SB + ".stars(currentAccount, c.getBalance());\n            long balance = sofntStars.amount;\n"
+      "            items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, (c.balanceAvailable() || " + SB + ".hasStars(currentAccount)) && balance > 0 ? StarsIntroActivity.formatStarsAmount(sofntStars, 0.85f, ' ') : \"\"));\n",
+      "M", skip_if="sofntStars = ")
+patch(SA, "            final long balance = c.getBalance().amount;\n            items.add(SettingCell.Factory.of(13, 0xFF1BA4ED, 0xFF1488E1, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : \"\"));\n",
+      "            final " + TS + " sofntTon = " + SB + ".ton(currentAccount, c.getBalance());\n            final long balance = sofntTon.amount;\n"
+      "            items.add(SettingCell.Factory.of(13, 0xFF1BA4ED, 0xFF1488E1, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, (c.balanceAvailable() || " + SB + ".hasTon(currentAccount)) && balance > 0 ? StarsIntroActivity.formatStarsAmount(sofntTon, 0.85f, ' ') : \"\"));\n",
+      "M", skip_if="sofntTon = ")
+patch(PA, "                        long balance = c.getBalance().amount;\n                        textCell.setTextAndValueAndIcon(LocaleController.getString(R.string.MenuTelegramStars), c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : \"\",",
+      "                        final " + TS + " sofntStars = " + SB + ".stars(currentAccount, c.getBalance());\n                        long balance = sofntStars.amount;\n"
+      "                        textCell.setTextAndValueAndIcon(LocaleController.getString(R.string.MenuTelegramStars), (c.balanceAvailable() || " + SB + ".hasStars(currentAccount)) && balance > 0 ? StarsIntroActivity.formatStarsAmount(sofntStars, 0.85f, ' ') : \"\",",
+      "M", skip_if="sofntStars = ")
+patch(PA, "                        long balance = c.getBalance().amount;\n                        textCell.setTextAndValueAndIcon(getString(R.string.MyTON), c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : \"\",",
+      "                        final " + TS + " sofntTon = " + SB + ".ton(currentAccount, c.getBalance());\n                        long balance = sofntTon.amount;\n"
+      "                        textCell.setTextAndValueAndIcon(getString(R.string.MyTON), (c.balanceAvailable() || " + SB + ".hasTon(currentAccount)) && balance > 0 ? StarsIntroActivity.formatStarsAmount(sofntTon, 0.85f, ' ') : \"\",",
+      "M", skip_if="sofntTon = ")
+# the Gram/TON row exists even when Telegram's own TON balance is empty, if a TON value was set in SoFntGram
+for f in (SA, PA):
+    patch(f, "StarsController.getInstance(currentAccount, true).getBalance().positive()))) {",
+          "StarsController.getInstance(currentAccount, true).getBalance().positive())) || " + SB + ".hasTon(currentAccount)) {", "M", skip_if=SB + ".hasTon(currentAccount)) {")
+
+SI = J + "ui/Stars/StarsIntroActivity.java"
+patch(SI, "        sb.append(formatStarsAmount(s.getBalance(), 0.66f, ' '));\n        starBalanceTextView.setText(sb);\n",
+      "        sb.append(formatStarsAmount(" + SB + ".stars(currentAccount, s.getBalance()), 0.66f, ' '));\n        starBalanceTextView.setText(sb);\n", "M")
+patch(SI, "                loading = !c.balanceAvailable();\n                balance = c.getBalance().amount;\n",
+      "                loading = !c.balanceAvailable() && !" + SB + ".hasStars(currentAccount);\n                balance = " + SB + ".starsLong(currentAccount, c.getBalance().amount);\n", "M")
+patch(SI, "                    loading |= !tc.balanceAvailable();\n                    tonAmount = tc.getBalanceAmount();\n",
+      "                    loading |= !tc.balanceAvailable() && !" + SB + ".hasTon(currentAccount);\n                    tonAmount = " + SB + ".tonAmount(currentAccount, tc.getBalanceAmount());\n", "M")
+patch(J + "ui/TON/TONIntroActivity.java", "        final TL_stars.StarsAmount balance = s.getBalance();\n\n        final SpannableStringBuilder sb",
+      "        final TL_stars.StarsAmount balance = " + SB + ".ton(currentAccount, s.getBalance());\n\n        final SpannableStringBuilder sb", "M")
+# tap on the big balance opens the same sheet as a changed number or username (only when the value was changed)
+BAL = "        balanceLayout.addView(starBalanceTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.CENTER, 24, 0, 24, 0));\n"
+patch(SI, BAL, "        starBalanceTextView.setOnClickListener(v -> com.sofnt.messenger.ui.SofntValueSheet.showBalance(this, com.sofnt.messenger.ui.SofntValueSheet.KIND_STARS));\n" + BAL, "M", skip_if="SofntValueSheet.KIND_STARS")
+patch(J + "ui/TON/TONIntroActivity.java", BAL, "        starBalanceTextView.setOnClickListener(v -> com.sofnt.messenger.ui.SofntValueSheet.showBalance(this, com.sofnt.messenger.ui.SofntValueSheet.KIND_TON));\n" + BAL, "M", skip_if="SofntValueSheet.KIND_TON")
+patch(PA, "setMediaCounterText(LocaleController.formatPluralStringComma(\"ProfileGiftsCount\", sharedMediaLayout.giftsContainer == null ? 0 : sharedMediaLayout.giftsContainer.getGiftsCount()));",
+      "setMediaCounterText(" + SB + ".giftsPlate(getDialogId(), currentAccount, LocaleController.formatPluralStringComma(\"ProfileGiftsCount\", sharedMediaLayout.giftsContainer == null ? 0 : sharedMediaLayout.giftsContainer.getGiftsCount())));", "M")
+patch(J + "ui/Gifts/ProfileGiftsContainer.java", "    public int getGiftsCount() {\n",
+      "    public int getGiftsCount() {\n        final Integer sofntCount = " + SB + ".giftsCount(dialogId, currentAccount);\n        if (sofntCount != null) {\n            return sofntCount;\n        }\n        return getRealGiftsCount();\n    }\n\n    private int getRealGiftsCount() {\n", "M")
+
 print("prepare: done")

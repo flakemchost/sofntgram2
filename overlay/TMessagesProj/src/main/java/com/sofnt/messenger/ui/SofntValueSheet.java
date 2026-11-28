@@ -14,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.sofnt.messenger.profile.SofntBalances;
 import com.sofnt.messenger.profile.SofntPhone;
 import com.sofnt.messenger.profile.localdata.ProfileData;
 import com.sofnt.messenger.profile.localdata.ProfileDataStore;
@@ -31,6 +32,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.ProfileActivity;
+import org.telegram.ui.Stars.StarsController;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +46,8 @@ public class SofntValueSheet extends BottomSheet {
 
     public static final int KIND_PHONE = 0;
     public static final int KIND_USERNAME = 1;
+    public static final int KIND_STARS = 2; // FR-4, local only
+    public static final int KIND_TON = 3;   // FR-5, local only
 
     private final BaseFragment fragment;
     private final int kind;
@@ -65,6 +69,46 @@ public class SofntValueSheet extends BottomSheet {
         }
         SofntValueSheet sheet = new SofntValueSheet(fragment, kind, shown, original, holderId, own);
         fragment.showDialog(sheet);
+    }
+
+    /**
+     * Tap on the big balance on the Stars / Gram screens: the same sheet as for a changed number or username.
+     * Opens only when the value was changed in SoFntGram. There is no "where else it leads": these values never leave the device.
+     */
+    public static void showBalance(BaseFragment fragment, int kind) {
+        final int account = fragment.getCurrentAccount();
+        final boolean stars = kind == KIND_STARS;
+        if (!(stars ? SofntBalances.hasStars(account) : SofntBalances.hasTon(account))) {
+            return;
+        }
+        final long ownId = UserConfig.getInstance(account).getClientUserId();
+        String shown;
+        String original = null;
+        if (stars) {
+            shown = String.valueOf(ProfileDataStore.getOwn(ownId).stars);
+            StarsController c = StarsController.getInstance(account);
+            if (c.balanceAvailable()) {
+                original = String.valueOf(c.getBalance().amount);
+            }
+        } else {
+            shown = ProfileDataStore.getOwn(ownId).tonBalance;
+            StarsController c = StarsController.getTonInstance(account);
+            if (c.balanceAvailable()) {
+                original = new java.math.BigDecimal(c.getBalance().amount).movePointLeft(9).stripTrailingZeros().toPlainString();
+            }
+        }
+        show(fragment, kind, shown, original, ownId, true);
+    }
+
+    private static boolean isBalance(int kind) {
+        return kind == KIND_STARS || kind == KIND_TON;
+    }
+
+    private String fmt(String value) {
+        if (kind == KIND_USERNAME) {
+            return "@" + value;
+        }
+        return isBalance(kind) ? value : SofntPhone.display(value);
     }
 
     private SofntValueSheet(BaseFragment fragment, int kind, String shown, String original, long holderId, boolean own) {
@@ -91,13 +135,13 @@ public class SofntValueSheet extends BottomSheet {
         TextView title = label(context, LocaleController.getString(R.string.SofntChangedBadge), 20, text, true);
         root.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 12, 21, 0));
 
-        String shownText = kind == KIND_USERNAME ? "@" + shown : SofntPhone.display(shown);
+        String shownText = fmt(shown);
         TextView value = label(context, shownText, 24, text, true);
         root.addView(value, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 6, 21, 0));
 
         if (original != null && !original.isEmpty() && !original.equals(shown)) {
             String originalText = (kind == KIND_USERNAME ? LocaleController.getString(R.string.SofntOriginalUsername) : LocaleController.getString(R.string.SofntOriginalValue))
-                    + ": " + (kind == KIND_USERNAME ? "@" + original : SofntPhone.display(original));
+                    + ": " + fmt(original);
             root.addView(label(context, originalText, 14, gray, false), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 4, 21, 0));
         }
 
@@ -105,7 +149,9 @@ public class SofntValueSheet extends BottomSheet {
             buildOwnSection(context, root, text, gray);
         }
 
-        buildHolders(context, root, holderId, text, gray);
+        if (!isBalance(kind)) {
+            buildHolders(context, root, holderId, text, gray);
+        }
 
         TextView close = new TextView(context);
         close.setGravity(Gravity.CENTER);
@@ -139,7 +185,7 @@ public class SofntValueSheet extends BottomSheet {
         root.addView(label(context, LocaleController.getString(R.string.SofntYourValue), 13, gray, false),
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 22, 21, 0));
 
-        yourValue = label(context, kind == KIND_USERNAME ? "@" + shown : SofntPhone.display(shown), 18, text, false);
+        yourValue = label(context, fmt(shown), 18, text, false);
         yourValue.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
         yourValue.setBackground(Theme.AdaptiveRipple.rect(Theme.getColor(Theme.key_listSelector, resourcesProvider), 10));
         root.addView(yourValue, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 4, 21, 0));
@@ -149,8 +195,8 @@ public class SofntValueSheet extends BottomSheet {
         input.setHintTextColor(gray);
         input.setSingleLine(true);
         input.setGravity(Gravity.CENTER);
-        input.setInputType(kind == KIND_USERNAME ? InputType.TYPE_CLASS_TEXT : InputType.TYPE_CLASS_PHONE);
-        input.setHint(LocaleController.getString(kind == KIND_USERNAME ? R.string.SofntUsernameHint : R.string.SofntPhoneHint));
+        input.setInputType(kind == KIND_USERNAME ? InputType.TYPE_CLASS_TEXT : kind == KIND_STARS ? InputType.TYPE_CLASS_NUMBER : kind == KIND_TON ? (InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL) : InputType.TYPE_CLASS_PHONE);
+        input.setHint(LocaleController.getString(kind == KIND_USERNAME ? R.string.SofntUsernameHint : isBalance(kind) ? R.string.SofntNumberHint : R.string.SofntPhoneHint));
         input.setVisibility(View.GONE);
         root.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 4, 21, 0));
 
@@ -185,7 +231,32 @@ public class SofntValueSheet extends BottomSheet {
 
     private void save() {
         String typed = input.getVisibility() == View.VISIBLE ? input.getText().toString() : "";
-        if (kind == KIND_PHONE) {
+        if (isBalance(kind)) {
+            typed = typed.trim();
+            if (typed.isEmpty()) {
+                reset(); // an empty field means the real balance
+                return;
+            }
+            if (kind == KIND_STARS) {
+                try {
+                    long v = Long.parseLong(typed);
+                    if (v < 0 || v > 1_000_000_000_000L) {
+                        throw new NumberFormatException();
+                    }
+                    ProfileDataStore.edit(ownId).setStars(v).apply();
+                } catch (NumberFormatException e) {
+                    android.widget.Toast.makeText(getContext(), LocaleController.getString(R.string.SofntNumberInvalid), android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+            } else {
+                String norm = SofntBalances.normalizeTon(typed);
+                if (norm == null) {
+                    android.widget.Toast.makeText(getContext(), LocaleController.getString(R.string.SofntNumberInvalid), android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                ProfileDataStore.edit(ownId).setTonBalance(norm).apply();
+            }
+        } else if (kind == KIND_PHONE) {
             String digits = SofntPhone.normalize(typed);
             if (digits == null) {
                 android.widget.Toast.makeText(getContext(), LocaleController.getString(R.string.SofntPhoneInvalid), android.widget.Toast.LENGTH_LONG).show();
@@ -209,7 +280,11 @@ public class SofntValueSheet extends BottomSheet {
 
     /** back to what Telegram shows */
     private void reset() {
-        if (kind == KIND_PHONE) {
+        if (kind == KIND_STARS) {
+            ProfileDataStore.edit(ownId).setStars(null).apply();
+        } else if (kind == KIND_TON) {
+            ProfileDataStore.edit(ownId).setTonBalance(null).apply();
+        } else if (kind == KIND_PHONE) {
             ProfileDataStore.edit(ownId).setPhone(null).apply();
         } else {
             List<String> names = new ArrayList<>(ProfileDataStore.getOwn(ownId).secondUsernames);

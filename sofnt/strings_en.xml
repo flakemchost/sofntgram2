@@ -43,3 +43,11 @@
     <string name="SofntHideIconInfo">Works only when the launch widget is already on the home screen: the widget then opens the app, without a name and without the SoFntGram icon.</string>
     <string name="SofntHideChooseFirst">Choose the app first</string>
     <string name="SofntHideNeedWidget">Add the launch widget first</string>
+    <string name="SofntEditStars">Stars shown to you</string>
+    <string name="SofntEditStarsInfo">Shown only on this device and never sent anywhere. Real payments still use your real balance. Leave empty to show the real one.</string>
+    <string name="SofntEditTon">Gram/TON shown to you</string>
+    <string name="SofntEditTonInfo">Shown only on this device and never sent anywhere. Decimal number, for example 12.5. Leave empty to show the real one.</string>
+    <string name="SofntEditGifts">Number of gifts</string>
+    <string name="SofntEditGiftsInfo">Number of gifts shown on your profile in SoFntGram. Your real gifts in Telegram stay as they are. Leave empty to show the real number.</string>
+    <string name="SofntNumberInvalid">Not a valid number</string>
+    <string name="SofntNumberHint">Number</string>

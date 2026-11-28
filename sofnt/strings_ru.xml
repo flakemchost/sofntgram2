@@ -43,3 +43,11 @@
     <string name="SofntHideIconInfo">Работает, только когда виджет запуска уже на главном экране: он открывает приложение, без названия и без значка SoFntGram.</string>
     <string name="SofntHideChooseFirst">Сначала выбери приложение</string>
     <string name="SofntHideNeedWidget">Сначала добавь виджет запуска</string>
+    <string name="SofntEditStars">Stars, которые видишь ты</string>
+    <string name="SofntEditStarsInfo">Показывается только на этом устройстве и никуда не отправляется. Настоящие платежи идут с настоящего баланса. Пустое поле: показывать настоящий.</string>
+    <string name="SofntEditTon">Gram/TON, которые видишь ты</string>
+    <string name="SofntEditTonInfo">Показывается только на этом устройстве и никуда не отправляется. Десятичное число, например 12.5. Пустое поле: показывать настоящий.</string>
+    <string name="SofntEditGifts">Количество подарков</string>
+    <string name="SofntEditGiftsInfo">Число подарков в твоём профиле в SoFntGram. Настоящие подарки в Telegram не меняются. Пустое поле: показывать настоящее число.</string>
+    <string name="SofntNumberInvalid">Некорректное число</string>
+    <string name="SofntNumberHint">Число</string>
