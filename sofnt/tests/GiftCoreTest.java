@@ -106,6 +106,7 @@ public class GiftCoreTest {
         check(GiftSlug.fromName("My Gift").equals("my-gift"), "slug basic");
         check(GiftSlug.fromName("Mr. Gift, Gold").equals("mr-gift-gold"), "slug dots and commas");
         check(GiftSlug.fromName("...").equals("gift") && GiftSlug.fromName("New").equals("gift"), "slug empty / reserved");
+        check(GiftSlug.part("Default").equals("default") && GiftSlug.part("...").equals("item") && GiftSlug.part("Golden Age").equals("golden-age"), "slug part: default allowed");
         Set<String> taken = new HashSet<>(Arrays.asList("my-gift", "my-gift-2"));
         check(GiftSlug.unique("my-gift", taken).equals("my-gift-3") && GiftSlug.unique("other", taken).equals("other"), "slug unique");
         check(GiftText.isValidId(GiftSlug.fromName("A very long name that goes on and on, and on")), "slug is a valid id");

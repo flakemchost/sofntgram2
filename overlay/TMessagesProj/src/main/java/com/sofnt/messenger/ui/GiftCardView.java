@@ -100,6 +100,21 @@ public class GiftCardView extends View {
         invalidate();
     }
 
+    /** Preview of a gift that is being made: the picture is already in memory. */
+    public void bindPreview(String name, String author, Bitmap picture, boolean backdrop, int backdropColor) {
+        this.name = name == null ? "" : name;
+        this.author = author == null ? "" : author;
+        this.number = 0;
+        this.backdrop = backdrop;
+        this.backdropColor = 0xFF000000 | backdropColor;
+        this.gradient = null;
+        this.imageFile = null;
+        this.patternFile = null;
+        this.image = picture;
+        this.pattern = null;
+        invalidate();
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);

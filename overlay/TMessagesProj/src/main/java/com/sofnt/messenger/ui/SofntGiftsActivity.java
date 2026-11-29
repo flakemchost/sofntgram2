@@ -13,6 +13,8 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.sofnt.messenger.SofntConfig;
+import com.sofnt.messenger.SofntKeys;
 import com.sofnt.messenger.gifts.Combo;
 import com.sofnt.messenger.gifts.Gift;
 import com.sofnt.messenger.gifts.GiftInstance;
@@ -67,6 +69,8 @@ public class SofntGiftsActivity extends BaseFragment {
     private static final int ACTION_CREATED = 3;
     private static final int ACTION_ADD_LINK = 4;
     private static final int ACTION_IMPORT = 5;
+    private static final int ACTION_CREATE = 6;
+    private static final int ACTION_SUPPORTER = 7;
 
     /** What a gift card shows. */
     private static final class Card {
@@ -189,7 +193,10 @@ public class SofntGiftsActivity extends BaseFragment {
                 built.add(new Item(TYPE_ROW, str(R.string.SofntGiftsCreated), String.valueOf(created.size()), ACTION_CREATED));
                 built.add(new Item(TYPE_SHADOW, null, null, null));
                 built.add(new Item(TYPE_ROW, str(R.string.SofntGiftsAddLink), "", ACTION_ADD_LINK));
+                built.add(new Item(TYPE_ROW, str(R.string.SofntGiftsCreate), "", ACTION_CREATE));
                 built.add(new Item(TYPE_ROW, str(R.string.SofntGiftsImportFile), "", ACTION_IMPORT));
+                built.add(new Item(TYPE_ROW, str(R.string.SofntGiftsSupporter),
+                        str(SofntConfig.getBoolean(SofntKeys.GIFTS_SUPPORTER) ? R.string.SofntGiftsOn : R.string.SofntGiftsOff), ACTION_SUPPORTER));
                 built.add(new Item(TYPE_INFO, str(R.string.SofntGiftsHubInfo), null, null));
             } else if (mode == MODE_MINE) {
                 List<GiftInstance> list = repo.readCollection(own);
@@ -301,6 +308,13 @@ public class SofntGiftsActivity extends BaseFragment {
                     break;
                 case ACTION_IMPORT:
                     pickFile();
+                    break;
+                case ACTION_CREATE:
+                    presentFragment(new SofntGiftEditorActivity());
+                    break;
+                case ACTION_SUPPORTER:
+                    SofntConfig.put(SofntKeys.GIFTS_SUPPORTER, !SofntConfig.getBoolean(SofntKeys.GIFTS_SUPPORTER));
+                    loadData();
                     break;
             }
         } else if (tag instanceof String) {

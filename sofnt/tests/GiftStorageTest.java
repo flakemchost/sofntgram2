@@ -16,7 +16,7 @@ public class GiftStorageTest {
         if (ok) { passed++; } else { failed++; System.out.println("FAIL: " + what); }
     }
 
-    static final GiftImages.ImageProbe PROBE = data -> {
+    public static final GiftImages.ImageProbe PROBE = data -> {
         try {
             BufferedImage im = ImageIO.read(new ByteArrayInputStream(data));
             return im == null ? null : new int[]{im.getWidth(), im.getHeight()};
@@ -25,7 +25,7 @@ public class GiftStorageTest {
         }
     };
 
-    static byte[] image(String format, int w, int h) throws IOException {
+    public static byte[] image(String format, int w, int h) throws IOException {
         BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) im.setRGB(x, y, 0xFF000000 | (x * 7 + y * 13));
         ByteArrayOutputStream out = new ByteArrayOutputStream();

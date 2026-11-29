@@ -24,6 +24,9 @@ public final class SofntKeys {
     public static final String SERVER_CONSENT = reg("server_consent", 0);       // SofntConfig.CONSENT_*
     public static final String SERVER_BASE_URL = reg("server_base_url", "");
 
+    // ---- Gifts (NFT): support badge, set by hand until the server gives it (no limit on skins)
+    public static final String GIFTS_SUPPORTER = reg("gifts_supporter", false);
+
     // ---- Presence (FR-10, FR-11)
     public static final String PRESENCE_TRACKING = reg("presence_tracking", false);
     public static final String PRESENCE_HISTORY_DAYS = reg("presence_history_days", 30);
