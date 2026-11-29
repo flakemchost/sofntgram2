@@ -449,7 +449,7 @@ patch(J + "ui/TON/TONIntroActivity.java", BAL, "        starBalanceTextView.setO
 patch(PA, "setMediaCounterText(LocaleController.formatPluralStringComma(\"ProfileGiftsCount\", sharedMediaLayout.giftsContainer == null ? 0 : sharedMediaLayout.giftsContainer.getGiftsCount()));",
       "setMediaCounterText(" + SB + ".giftsPlate(getDialogId(), currentAccount, LocaleController.formatPluralStringComma(\"ProfileGiftsCount\", sharedMediaLayout.giftsContainer == null ? 0 : sharedMediaLayout.giftsContainer.getGiftsCount())));", "M")
 patch(J + "ui/Gifts/ProfileGiftsContainer.java", "    public int getGiftsCount() {\n",
-      "    public int getGiftsCount() {\n        final Integer sofntCount = " + SB + ".giftsCount(dialogId, currentAccount);\n        if (sofntCount != null) {\n            return sofntCount;\n        }\n        return getRealGiftsCount();\n    }\n\n    private int getRealGiftsCount() {\n", "M")
+      "    public int getGiftsCount() {\n        final Integer sofntCount = " + SB + ".giftsCount(dialogId, currentAccount);\n        if (sofntCount != null) {\n            return sofntCount;\n        }\n        return getRealGiftsCount() + com.sofnt.messenger.gifts.app.SofntProfileGifts.count(dialogId);\n    }\n\n    private int getRealGiftsCount() {\n", "M")
 
 # ---------------------------------------------------------------- gifts: sofnt.gram links
 # sofnt.gram is not a real domain: make it clickable in message text, and open it from Browser.openUrl before Telegram sees it
@@ -470,5 +470,50 @@ patch(J + "messenger/browser/Browser.java",
       "        if (context == null || uri == null) {\n            return;\n        }\n"
       "        if (com.sofnt.messenger.gifts.app.SofntGiftLinks.open(context, uri.toString())) {\n            return;\n        }\n"
       "        if (!keepWebAuthTokens) {\n", "M", skip_if="SofntGiftLinks.open")
+
+# ---------------------------------------------------------------- gifts of SoFNTgram in the profile (Gifts tab)
+SPG = "com.sofnt.messenger.gifts.app.SofntProfileGifts"
+PGC = J + "ui/Gifts/ProfileGiftsContainer.java"
+# our gifts go first in the list of the main tab, and are counted for the number of columns
+patch(PGC,
+      "            final int spanCount = Math.max(1, list == null || list.totalCount == 0 ? 3 : Math.min(3, list.totalCount));\n"
+      "            if (list != null) {\n"
+      "                int spanCountLeft = 3;\n"
+      "                for (TL_stars.SavedStarGift userGift : list.gifts) {\n",
+      "            final java.util.List<com.sofnt.messenger.gifts.app.GiftCardData> sofntCards = (parent.list == list && !isCollection) ? " + SPG + ".cards(parent.dialogId, () -> update(false)) : null;\n"
+      "            final int sofntCount = sofntCards == null ? 0 : sofntCards.size();\n"
+      "            final int spanCount = Math.max(1, list == null || list.totalCount + sofntCount == 0 ? 3 : Math.min(3, list.totalCount + sofntCount));\n"
+      "            if (list != null) {\n"
+      "                int spanCountLeft = 3;\n"
+      "                if (sofntCards != null) {\n"
+      "                    for (com.sofnt.messenger.gifts.app.GiftCardData sofntCard : sofntCards) {\n"
+      "                        items.add(com.sofnt.messenger.ui.SofntGiftCellFactory.asGift(sofntCard));\n"
+      "                        spanCountLeft--;\n"
+      "                        if (spanCountLeft == 0) {\n"
+      "                            spanCountLeft = 3;\n"
+      "                        }\n"
+      "                    }\n"
+      "                }\n"
+      "                for (TL_stars.SavedStarGift userGift : list.gifts) {\n", "M", skip_if="sofntCards")
+# a tap on one of them opens the SoFNTgram gift sheet
+patch(PGC,
+      "        public void onItemClick(UItem item, View view, int position, float x, float y) {\n"
+      "            if (list == null) return;\n",
+      "        public void onItemClick(UItem item, View view, int position, float x, float y) {\n"
+      "            if (list == null) return;\n"
+      "            if (item.object instanceof com.sofnt.messenger.gifts.GiftInstance) {\n"
+      "                com.sofnt.messenger.ui.SofntGiftSheet.showInstance(parent.fragment, (com.sofnt.messenger.gifts.GiftInstance) item.object, () -> {\n"
+      "                    " + SPG + ".invalidate(parent.dialogId);\n"
+      "                    update(false);\n"
+      "                });\n"
+      "                return;\n"
+      "            }\n", "M", skip_if="SofntGiftSheet.showInstance")
+# the Gifts tab exists when the user has SoFNTgram gifts, even without Telegram ones
+patch(J + "ui/Components/SharedMediaLayout.java",
+      "userInfo != null && userInfo.stargifts_count > 0",
+      "userInfo != null && (userInfo.stargifts_count > 0 || " + SPG + ".has(userInfo.id))", "M", count=3, skip_if=SPG)
+patch(J + "ui/ProfileActivity.java",
+      "userInfo != null && userInfo.stargifts_count > 0",
+      "userInfo != null && (userInfo.stargifts_count > 0 || " + SPG + ".has(userInfo.id))", "M", count=2, skip_if=SPG + ".has(userInfo.id))")
 
 print("prepare: done")

@@ -23,6 +23,7 @@ import com.sofnt.messenger.gifts.GiftNumbering;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
 import com.sofnt.messenger.gifts.NumberTable;
 import com.sofnt.messenger.gifts.app.SofntGifts;
+import com.sofnt.messenger.gifts.app.SofntProfileGifts;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -261,6 +262,7 @@ public class SofntGiftEditorActivity extends SofntListActivity {
             AndroidUtilities.runOnUIThread(() -> {
                 progress.dismiss();
                 if (errors.isEmpty()) {
+                    SofntProfileGifts.invalidate(own); // names and pictures of the copies changed
                     Toast.makeText(context, str(R.string.SofntEditorSaved), Toast.LENGTH_LONG).show();
                     state.dirty = false;
                     finishFragment();

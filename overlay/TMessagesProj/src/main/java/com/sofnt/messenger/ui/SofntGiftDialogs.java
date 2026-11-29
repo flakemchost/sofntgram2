@@ -11,6 +11,7 @@ import com.sofnt.messenger.gifts.GiftInstance;
 import com.sofnt.messenger.gifts.GiftLink;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
 import com.sofnt.messenger.gifts.app.SofntGifts;
+import com.sofnt.messenger.gifts.app.SofntProfileGifts;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -109,7 +110,10 @@ public final class SofntGiftDialogs {
                 }
             }
             final int message = result;
-            AndroidUtilities.runOnUIThread(() -> toast(f, message));
+            AndroidUtilities.runOnUIThread(() -> {
+                SofntProfileGifts.invalidate(own);
+                toast(f, message);
+            });
         });
     }
 
@@ -139,6 +143,7 @@ public final class SofntGiftDialogs {
                 }
                 final int message = result;
                 AndroidUtilities.runOnUIThread(() -> {
+                    SofntProfileGifts.invalidate(own);
                     toast(f, message);
                     if (onChanged != null) {
                         onChanged.run();
