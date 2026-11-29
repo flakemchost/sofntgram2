@@ -142,3 +142,9 @@
     <string name="SofntSheetMadeIn">Made in SoFNTgram</string>
     <string name="SofntSheetCopyLink">Copy link</string>
     <string name="SofntSheetLinkCopied">Link copied</string>
+    <string name="SofntEditorEditTitle">Edit gift</string>
+    <string name="SofntEditorSave">Save</string>
+    <string name="SofntEditorSaved">Changes saved, every copy of the gift on this device is updated</string>
+    <string name="SofntSheetEdit">Edit</string>
+    <string name="SofntErrNotAllowed">Only the author can edit a gift</string>
+    <string name="SofntErrGiftMissing">Gift not found</string>

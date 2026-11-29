@@ -24,6 +24,14 @@ public final class SofntGiftEditorState {
         return current;
     }
 
+    /** The editor for a gift that exists; the draft is filled by loadFrom() when the gift is read. */
+    public static SofntGiftEditorState beginEdit(String giftId) {
+        current = new SofntGiftEditorState();
+        current.editingGiftId = giftId;
+        current.loading = true;
+        return current;
+    }
+
     public static SofntGiftEditorState get() {
         if (current == null) {
             current = new SofntGiftEditorState();
@@ -39,6 +47,8 @@ public final class SofntGiftEditorState {
     public final List<GiftDraft.ColorOption> customColors = new ArrayList<>();
     public final List<GiftDraft.PatternOption> customPatterns = new ArrayList<>();
     public boolean dirty;
+    public String editingGiftId;   // null when a new gift is made
+    public boolean loading;        // an existing gift is still being read
     /** The standard skin, decoded for the preview card. */
     public Bitmap preview;
 
@@ -48,6 +58,34 @@ public final class SofntGiftEditorState {
         // a gift needs at least one color and one pattern: start with the plainest ones, the user changes them
         draft.colors.add(new GiftDraft.ColorOption(BuiltinOptions.COLORS[0].name, BuiltinOptions.COLORS[0].r, BuiltinOptions.COLORS[0].g, BuiltinOptions.COLORS[0].b));
         draft.patterns.add(new GiftDraft.PatternOption(BuiltinOptions.PATTERN_NAMES[0], null));
+    }
+
+    /** Puts a loaded gift into the draft. Colors and patterns that are not on the ready lists become the user's own, so they can be chosen again. */
+    public void loadFrom(GiftDraft loaded) {
+        draft.name = loaded.name;
+        draft.authorId = loaded.authorId;
+        draft.editingGiftId = loaded.editingGiftId;
+        draft.skins.clear();
+        draft.skins.addAll(loaded.skins);
+        draft.colors.clear();
+        draft.colors.addAll(loaded.colors);
+        draft.patterns.clear();
+        draft.patterns.addAll(loaded.patterns);
+        customColors.clear();
+        for (GiftDraft.ColorOption c : draft.colors) {
+            boolean ready = false;
+            for (BuiltinOptions.NamedColor n : BuiltinOptions.COLORS) ready |= n.name.equalsIgnoreCase(c.name);
+            if (!ready) customColors.add(c);
+        }
+        customPatterns.clear();
+        for (GiftDraft.PatternOption p : draft.patterns) {
+            boolean ready = false;
+            for (String n : BuiltinOptions.PATTERN_NAMES) ready |= n.equalsIgnoreCase(p.name);
+            if (!ready) customPatterns.add(p);
+        }
+        preview = draft.skins.isEmpty() ? null : decode(draft.skins.get(0).data, 400);
+        loading = false;
+        dirty = false;
     }
 
     // ---- selection

@@ -16,6 +16,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.sofnt.messenger.gifts.Combo;
 import com.sofnt.messenger.gifts.Gift;
+import com.sofnt.messenger.gifts.GiftEditing;
 import com.sofnt.messenger.gifts.GiftInstance;
 import com.sofnt.messenger.gifts.GiftLink;
 import com.sofnt.messenger.gifts.GiftRarity;
@@ -188,12 +189,16 @@ public final class SofntGiftSheet {
             header.bind(g.name, 0, SofntGiftDialogs.author(g.authorId, d.ownId), false, 0, d.image, null);
         }
         headerFrame.addView(header, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
-        if (variant && inst != null) {
+        if (variant && inst != null || !variant) {
             ImageView menu = new ImageView(context);
             menu.setScaleType(ImageView.ScaleType.CENTER);
             menu.setImageResource(R.drawable.ic_ab_other);
-            menu.setColorFilter(d.color != null ? Color.WHITE : Theme.getColor(Theme.key_dialogTextBlack));
-            menu.setOnClickListener(v -> showMenu(f, sheet, g, inst, onChanged));
+            menu.setColorFilter(variant && d.color != null ? Color.WHITE : Theme.getColor(Theme.key_dialogTextBlack));
+            if (variant) {
+                menu.setOnClickListener(v -> showMenu(f, sheet, g, inst, onChanged));
+            } else {
+                menu.setOnClickListener(v -> showGiftMenu(f, sheet, g, d.ownId));
+            }
             headerFrame.addView(menu, new FrameLayout.LayoutParams(AndroidUtilities.dp(48), AndroidUtilities.dp(48), Gravity.TOP | Gravity.RIGHT));
         }
         content.addView(headerFrame, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -315,6 +320,29 @@ public final class SofntGiftSheet {
             } else {
                 sheet.dismiss();
                 SofntGiftDialogs.confirmRemove(f, inst, onChanged);
+            }
+        });
+        f.showDialog(b.create());
+    }
+
+    /** The three dots of a gift's page: copy the link, and edit when you are the author. */
+    private static void showGiftMenu(BaseFragment f, BottomSheet sheet, Gift g, long own) {
+        Context context = f.getParentActivity();
+        if (context == null) {
+            return;
+        }
+        final boolean canEdit = GiftEditing.canEdit(g, own, false);
+        CharSequence[] items = canEdit
+                ? new CharSequence[]{s(R.string.SofntSheetCopyLink), s(R.string.SofntSheetEdit)}
+                : new CharSequence[]{s(R.string.SofntSheetCopyLink)};
+        AlertDialog.Builder b = new AlertDialog.Builder(context, f.getResourceProvider());
+        b.setTitle(g.name);
+        b.setItems(items, (dialog, which) -> {
+            if (which == 0) {
+                copyLink(context, GiftLink.sofntGiftUrl(g.id));
+            } else {
+                sheet.dismiss();
+                f.presentFragment(new SofntGiftEditorActivity(g.id));
             }
         });
         f.showDialog(b.create());

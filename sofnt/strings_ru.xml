@@ -142,3 +142,9 @@
     <string name="SofntSheetMadeIn">Создан в SoFNTgram</string>
     <string name="SofntSheetCopyLink">Скопировать ссылку</string>
     <string name="SofntSheetLinkCopied">Ссылка скопирована</string>
+    <string name="SofntEditorEditTitle">Редактирование подарка</string>
+    <string name="SofntEditorSave">Сохранить</string>
+    <string name="SofntEditorSaved">Изменения сохранены, у всех владельцев на этом устройстве подарок обновился</string>
+    <string name="SofntSheetEdit">Редактировать</string>
+    <string name="SofntErrNotAllowed">Редактировать подарок может только его автор</string>
+    <string name="SofntErrGiftMissing">Подарок не найден</string>

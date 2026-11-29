@@ -200,7 +200,45 @@ public final class LocalGiftRepository {
         }
     }
 
+    /**
+     * The bytes of one file of a gift ("&lt;skin folder&gt;/card.png|gif" or "patterns/&lt;name&gt;.png").
+     * @return null when the name is not a file name of a gift or the file is not there
+     */
+    public byte[] readFile(String giftId, String key) {
+        synchronized (LOCK) {
+            if (!GiftText.isValidId(giftId) || key == null || key.contains("..")
+                    || !(SKIN_FILE_KEY.matcher(key).matches() || PATTERN_FILE_KEY.matcher(key).matches())) {
+                return null;
+            }
+            File f = new File(giftDir(giftId), key);
+            try {
+                return f.isFile() ? readBytes(f) : null;
+            } catch (IOException e) {
+                return null;
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ collections
+
+    /** Ids of all users that have a collection saved on this device. */
+    public List<Long> listCollectionUsers() {
+        synchronized (LOCK) {
+            List<Long> out = new ArrayList<>();
+            File[] dirs = new File(root, "users").listFiles();
+            if (dirs != null) {
+                for (File d : dirs) {
+                    if (d.isDirectory() && new File(d, "gifts.json").isFile()) {
+                        try {
+                            out.add(Long.parseLong(d.getName()));
+                        } catch (NumberFormatException ignore) {
+                        }
+                    }
+                }
+            }
+            return out;
+        }
+    }
 
     public List<GiftInstance> readCollection(long userId) {
         synchronized (LOCK) {

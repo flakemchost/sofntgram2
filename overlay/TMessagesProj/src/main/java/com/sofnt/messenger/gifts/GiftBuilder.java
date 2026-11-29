@@ -10,6 +10,9 @@ import java.util.Set;
 /**
  * Turns a draft into a real gift: checks everything, makes the ids, the folder layout and the numbers.
  * Nothing is saved here, the result goes to LocalGiftRepository.writeGift.
+ *  - build():   a new gift.
+ *  - rebuild(): an edited gift. Skins, colors and patterns that already existed keep their ids, so the copies that people
+ *               have still point at them; new ones get new ids. The numbering is brought up to date, not made again.
  */
 public final class GiftBuilder {
     private GiftBuilder() {}
@@ -35,14 +38,29 @@ public final class GiftBuilder {
     }
 
     /**
+     * A new gift.
      * @param takenGiftIds ids of gifts that exist already (the new id gets -2, -3, ... when needed)
      * @param nowSeconds   creation time, unix seconds
      * @param seed         seed of the first shuffle of the numbers
      */
     public static Built build(GiftDraft d, Set<String> takenGiftIds, GiftImages.ImageProbe probe, long nowSeconds, long seed) {
+        return run(d, null, null, takenGiftIds, probe, nowSeconds, seed);
+    }
+
+    /**
+     * An existing gift after the author changed it.
+     * @param oldNumbers the numbering the gift had, it is updated for the new lists
+     */
+    public static Built rebuild(Gift existing, NumberTable oldNumbers, GiftDraft d, GiftImages.ImageProbe probe, long nowSeconds, long seed) {
+        return run(d, existing, oldNumbers, null, probe, nowSeconds, seed);
+    }
+
+    private static Built run(GiftDraft d, Gift existing, NumberTable oldNumbers, Set<String> takenGiftIds,
+                             GiftImages.ImageProbe probe, long nowSeconds, long seed) {
         List<String> errors = new ArrayList<>();
+        final long authorId = existing != null ? existing.authorId : d.authorId;
         if (!GiftText.isValidName(d.name)) errors.add("gift_name_invalid");
-        if (d.authorId <= 0) errors.add("author_invalid");
+        if (authorId <= 0) errors.add("author_invalid");
         if (d.skins.isEmpty()) errors.add("skins_empty");
         if (d.colors.isEmpty()) errors.add("colors_empty");
         if (d.patterns.isEmpty()) errors.add("patterns_empty");
@@ -52,21 +70,32 @@ public final class GiftBuilder {
         }
 
         Gift g = new Gift();
-        g.id = GiftSlug.unique(GiftSlug.fromName(d.name), takenGiftIds);
+        if (existing == null) {
+            g.id = GiftSlug.unique(GiftSlug.fromName(d.name), takenGiftIds);
+            g.createdAt = nowSeconds;
+            g.status = Gift.STATUS_PUBLISHED;
+        } else {
+            g.id = existing.id;
+            g.createdAt = existing.createdAt;
+            g.status = existing.status;
+        }
         g.name = d.name;
-        g.authorId = d.authorId;
-        g.createdAt = nowSeconds;
-        g.updatedAt = nowSeconds;
-        g.status = Gift.STATUS_PUBLISHED;
+        g.authorId = authorId;
+        g.updatedAt = Math.max(nowSeconds, g.createdAt);
 
         Map<String, SkinInfo> infos = new LinkedHashMap<>();
         Map<String, byte[]> files = new LinkedHashMap<>();
 
-        Set<String> ids = new HashSet<>();
+        List<String> names = new ArrayList<>();
+        List<String> given = new ArrayList<>();
+        for (GiftDraft.Skin s : d.skins) {
+            names.add(s.name);
+            given.add(s.id);
+        }
+        List<String> skinIds = assignIds(names, given, "skin", errors);
         for (int i = 0; i < d.skins.size(); i++) {
             GiftDraft.Skin s = d.skins.get(i);
-            String id = GiftSlug.unique(GiftSlug.part(s.name), ids);
-            ids.add(id);
+            String id = skinIds.get(i);
             boolean gif = GiftImages.isGif(s.data);
             String problem = GiftImages.check(s.data, gif, GiftLimits.CARD_SIDE_MAX_PX, false,
                     gif ? GiftLimits.CARD_GIF_MAX_BYTES : GiftLimits.CARD_PNG_MAX_BYTES, probe);
@@ -80,17 +109,28 @@ public final class GiftBuilder {
             files.put(id + "/" + cardFile, s.data);
         }
 
-        ids.clear();
+        names.clear();
+        given.clear();
         for (GiftDraft.ColorOption c : d.colors) {
-            String id = GiftSlug.unique(GiftSlug.part(c.name), ids);
-            ids.add(id);
-            g.colors.add(new Gift.ColorEntry(id, c.name, c.r, c.g, c.b));
+            names.add(c.name);
+            given.add(c.id);
+        }
+        List<String> colorIds = assignIds(names, given, "color", errors);
+        for (int i = 0; i < d.colors.size(); i++) {
+            GiftDraft.ColorOption c = d.colors.get(i);
+            g.colors.add(new Gift.ColorEntry(colorIds.get(i), c.name, c.r, c.g, c.b));
         }
 
-        ids.clear();
+        names.clear();
+        given.clear();
         for (GiftDraft.PatternOption p : d.patterns) {
-            String id = GiftSlug.unique(GiftSlug.part(p.name), ids);
-            ids.add(id);
+            names.add(p.name);
+            given.add(p.id);
+        }
+        List<String> patternIds = assignIds(names, given, "pattern", errors);
+        for (int i = 0; i < d.patterns.size(); i++) {
+            GiftDraft.PatternOption p = d.patterns.get(i);
+            String id = patternIds.get(i);
             if (p.data == null) {
                 g.patterns.add(new Gift.PatternEntry(id, p.name, null));
                 continue;
@@ -111,6 +151,35 @@ public final class GiftBuilder {
         if (!errors.isEmpty()) {
             return new Built(null, null, null, null, errors);
         }
-        return new Built(g, infos, GiftNumbering.create(g, seed), files, errors);
+        NumberTable numbers = existing == null || oldNumbers == null
+                ? GiftNumbering.create(g, seed)
+                : GiftNumbering.update(g, oldNumbers, seed);
+        return new Built(g, infos, numbers, files, errors);
+    }
+
+    /** Ids that were given are kept; the others get an id made from the name that is not used yet. */
+    private static List<String> assignIds(List<String> names, List<String> given, String what, List<String> errors) {
+        String[] out = new String[names.size()];
+        Set<String> used = new HashSet<>();
+        for (int i = 0; i < names.size(); i++) {
+            String id = given.get(i);
+            if (id == null) {
+                continue;
+            }
+            if (!GiftText.isValidId(id) || !used.add(id)) {
+                errors.add(what + "_id_invalid: " + id);
+            } else {
+                out[i] = id;
+            }
+        }
+        List<String> result = new ArrayList<>(names.size());
+        for (int i = 0; i < names.size(); i++) {
+            if (out[i] == null) {
+                out[i] = GiftSlug.unique(GiftSlug.part(names.get(i)), used);
+                used.add(out[i]);
+            }
+            result.add(out[i]);
+        }
+        return result;
     }
 }

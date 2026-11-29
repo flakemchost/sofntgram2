@@ -9,6 +9,8 @@ public final class GiftDraft {
     public long authorId;
     /** The author has the SoFNTgram support badge: no limit on skins. */
     public boolean supporter;
+    /** Set when an existing gift is being edited: its id. Null when a new gift is made. */
+    public String editingGiftId;
 
     /** The first skin is the standard one (the original picture of the gift), the others are additional. */
     public final List<Skin> skins = new ArrayList<>();
@@ -17,22 +19,39 @@ public final class GiftDraft {
 
     /** A skin is a complete picture or animation of the gift, not a layer over another one. */
     public static final class Skin {
+        public String id;     // null for a new skin; an existing skin keeps its id when the gift is edited
         public String name;
         public byte[] data;   // PNG or GIF file
         public boolean gif;
 
         public Skin(String name, byte[] data) {
+            this(null, name, data);
+        }
+
+        public Skin(String id, String name, byte[] data) {
+            this.id = id;
             this.name = name;
             this.data = data;
             this.gif = GiftImages.isGif(data);
         }
+
+        /** The same skin (same id and name) with another picture. */
+        public Skin withData(byte[] newData) {
+            return new Skin(id, name, newData);
+        }
     }
 
     public static final class ColorOption {
+        public final String id;   // null for a new color
         public final String name;
         public final int r, g, b;
 
         public ColorOption(String name, int r, int g, int b) {
+            this(null, name, r, g, b);
+        }
+
+        public ColorOption(String id, String name, int r, int g, int b) {
+            this.id = id;
             this.name = name;
             this.r = r;
             this.g = g;
@@ -42,10 +61,16 @@ public final class GiftDraft {
 
     /** data == null means "no pattern". */
     public static final class PatternOption {
+        public final String id;   // null for a new pattern
         public final String name;
         public final byte[] data;
 
         public PatternOption(String name, byte[] data) {
+            this(null, name, data);
+        }
+
+        public PatternOption(String id, String name, byte[] data) {
+            this.id = id;
             this.name = name;
             this.data = data;
         }

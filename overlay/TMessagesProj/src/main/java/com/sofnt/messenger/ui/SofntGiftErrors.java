@@ -42,6 +42,12 @@ public final class SofntGiftErrors {
             case "image_not_square":
                 res = R.string.SofntErrSquare;
                 break;
+            case "not_allowed":
+                res = R.string.SofntErrNotAllowed;
+                break;
+            case "gift_missing":
+                res = R.string.SofntErrGiftMissing;
+                break;
             case "combinations_too_many":
                 res = R.string.SofntErrCombos;
                 break;

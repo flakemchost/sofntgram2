@@ -6,7 +6,8 @@ core="$here/../../overlay/TMessagesProj/src/main/java/com/sofnt/messenger/gifts"
 json="${JSON_JAVA:-$HOME/json-java}/src/main/java/org/json"
 out="$(mktemp -d)"
 if command -v javac >/dev/null 2>&1; then JAVAC="javac"; else JAVAC="java -m jdk.compiler/com.sun.tools.javac.Main"; fi
-$JAVAC -d "$out" "$json"/*.java "$core"/*.java "$here/GiftCoreTest.java" "$here/GiftStorageTest.java" "$here/GiftBuilderTest.java"
+$JAVAC -d "$out" "$json"/*.java "$core"/*.java "$here/GiftCoreTest.java" "$here/GiftStorageTest.java" "$here/GiftBuilderTest.java" "$here/GiftEditTest.java"
 java -cp "$out" GiftCoreTest
 java -cp "$out" GiftStorageTest
 java -cp "$out" GiftBuilderTest
+java -cp "$out" GiftEditTest

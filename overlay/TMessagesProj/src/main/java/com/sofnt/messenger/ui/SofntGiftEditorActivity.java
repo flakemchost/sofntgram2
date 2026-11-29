@@ -13,11 +13,15 @@ import androidx.core.graphics.ColorUtils;
 
 import com.sofnt.messenger.SofntConfig;
 import com.sofnt.messenger.SofntKeys;
+import com.sofnt.messenger.gifts.Gift;
 import com.sofnt.messenger.gifts.GiftBuilder;
 import com.sofnt.messenger.gifts.GiftDraft;
+import com.sofnt.messenger.gifts.GiftEditing;
 import com.sofnt.messenger.gifts.GiftImages;
 import com.sofnt.messenger.gifts.GiftLimits;
+import com.sofnt.messenger.gifts.GiftNumbering;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
+import com.sofnt.messenger.gifts.NumberTable;
 import com.sofnt.messenger.gifts.app.SofntGifts;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -34,7 +38,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
-/** Settings SoFNTgram, Gifts, Create gift. */
+/** Settings SoFNTgram, Gifts, Create gift. The same screen edits a gift that exists (only its author may). */
 public class SofntGiftEditorActivity extends SofntListActivity {
 
     private static final int REQUEST_IMAGE = 7301;
@@ -46,6 +50,17 @@ public class SofntGiftEditorActivity extends SofntListActivity {
     private static final int ROW_PATTERNS = 5;
 
     private SofntGiftEditorState state;
+    private final String editGiftId; // null when a new gift is made
+    private boolean destroyed;
+
+    public SofntGiftEditorActivity() {
+        this(null);
+    }
+
+    public SofntGiftEditorActivity(String editGiftId) {
+        super();
+        this.editGiftId = editGiftId;
+    }
 
     private static String str(int res) {
         return LocaleController.getString(res);
@@ -53,19 +68,23 @@ public class SofntGiftEditorActivity extends SofntListActivity {
 
     @Override
     public boolean onFragmentCreate() {
-        state = SofntGiftEditorState.begin();
+        state = editGiftId == null ? SofntGiftEditorState.begin() : SofntGiftEditorState.beginEdit(editGiftId);
+        if (editGiftId != null) {
+            loadForEdit();
+        }
         return super.onFragmentCreate();
     }
 
     @Override
     public void onFragmentDestroy() {
+        destroyed = true;
         SofntGiftEditorState.end();
         super.onFragmentDestroy();
     }
 
     @Override
     protected String screenTitle() {
-        return str(R.string.SofntEditorTitle);
+        return str(editGiftId == null ? R.string.SofntEditorTitle : R.string.SofntEditorEditTitle);
     }
 
     @Override
@@ -143,7 +162,7 @@ public class SofntGiftEditorActivity extends SofntListActivity {
             if (state.draft.skins.isEmpty()) {
                 state.draft.skins.add(new GiftDraft.Skin("Default", bytes));
             } else {
-                state.draft.skins.set(0, new GiftDraft.Skin(state.draft.skins.get(0).name, bytes));
+                state.draft.skins.set(0, state.draft.skins.get(0).withData(bytes));
             }
             state.preview = SofntGiftEditorState.decode(bytes, 400);
             state.dirty = true;
@@ -161,19 +180,116 @@ public class SofntGiftEditorActivity extends SofntListActivity {
                 gif ? GiftLimits.CARD_GIF_MAX_BYTES : GiftLimits.CARD_PNG_MAX_BYTES, SofntGifts.PROBE);
     }
 
+    // ------------------------------------------------------------------ editing a gift that exists
+
+    /** Reads the gift with its pictures into the draft (off the main thread). Only the author may edit. */
+    private void loadForEdit() {
+        final long own = UserConfig.getInstance(currentAccount).getClientUserId();
+        Utilities.globalQueue.postRunnable(() -> {
+            LocalGiftRepository repo = SofntGifts.repo();
+            Gift g = repo.readGift(editGiftId);
+            GiftDraft loaded = null;
+            int problem = 0;
+            if (g == null) {
+                problem = R.string.SofntErrGiftMissing;
+            } else if (!GiftEditing.canEdit(g, own, false)) {
+                problem = R.string.SofntErrNotAllowed;
+            } else {
+                try {
+                    loaded = GiftEditing.draftFrom(repo, g);
+                } catch (IOException e) {
+                    problem = R.string.SofntErrGiftMissing;
+                }
+            }
+            final GiftDraft result = loaded;
+            final int failure = problem;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed) {
+                    return;
+                }
+                if (failure != 0 || result == null) {
+                    Context context = getParentActivity();
+                    if (context != null) {
+                        Toast.makeText(context, str(failure != 0 ? failure : R.string.SofntErrGiftMissing), Toast.LENGTH_LONG).show();
+                    }
+                    state.dirty = false;
+                    finishFragment();
+                    return;
+                }
+                state.loadFrom(result);
+                refresh();
+            });
+        });
+    }
+
+    /** Saves the changes: the numbering is updated and every copy of the gift follows, everywhere on this device. */
+    private void save() {
+        final Context context = getParentActivity();
+        if (context == null || state.loading) {
+            return;
+        }
+        final GiftDraft d = state.draft;
+        d.supporter = SofntConfig.getBoolean(SofntKeys.GIFTS_SUPPORTER);
+        final long own = UserConfig.getInstance(currentAccount).getClientUserId();
+        final AlertDialog progress = new AlertDialog(context, AlertDialog.ALERT_TYPE_SPINNER);
+        progress.show();
+        Utilities.globalQueue.postRunnable(() -> {
+            LocalGiftRepository repo = SofntGifts.repo();
+            final List<String> errors = new ArrayList<>();
+            Gift existing = repo.readGift(editGiftId);
+            if (existing == null) {
+                errors.add("gift_missing");
+            } else if (!GiftEditing.canEdit(existing, own, false)) {
+                errors.add("not_allowed");
+            } else {
+                SecureRandom random = new SecureRandom();
+                NumberTable old = repo.readNumbers(editGiftId);
+                if (old == null) {
+                    old = GiftNumbering.create(existing, random.nextLong()); // numbers.json was lost: start a new numbering
+                }
+                GiftBuilder.Built built = GiftBuilder.rebuild(existing, old, d, SofntGifts.PROBE, System.currentTimeMillis() / 1000, random.nextLong());
+                errors.addAll(built.errors);
+                if (built.ok()) {
+                    try {
+                        repo.writeGift(built.gift, built.infos, built.numbers, built.files);
+                        GiftEditing.migrateCollections(repo, editGiftId, built.numbers);
+                    } catch (IOException e) {
+                        errors.add("save_failed");
+                    }
+                }
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                progress.dismiss();
+                if (errors.isEmpty()) {
+                    Toast.makeText(context, str(R.string.SofntEditorSaved), Toast.LENGTH_LONG).show();
+                    state.dirty = false;
+                    finishFragment();
+                } else {
+                    showErrors(errors);
+                }
+            });
+        });
+    }
+
     // ------------------------------------------------------------------ create
 
     @Override
     protected View createBottomView(Context context) {
         TextView button = new TextView(context);
-        button.setText(str(R.string.SofntEditorCreate));
+        button.setText(str(editGiftId == null ? R.string.SofntEditorCreate : R.string.SofntEditorSave));
         button.setGravity(Gravity.CENTER);
         button.setTypeface(Typeface.DEFAULT_BOLD);
         button.setTextSize(15);
         button.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
         int base = Theme.getColor(Theme.key_featuredStickers_addButton);
         button.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(8), base, ColorUtils.blendARGB(base, Color.BLACK, 0.15f)));
-        button.setOnClickListener(v -> create());
+        button.setOnClickListener(v -> {
+            if (editGiftId == null) {
+                create();
+            } else {
+                save();
+            }
+        });
         return button;
     }
 
@@ -226,7 +342,7 @@ public class SofntGiftEditorActivity extends SofntListActivity {
             sb.append("• ").append(SofntGiftErrors.text(errors.get(i))).append('\n');
         }
         AlertDialog.Builder b = new AlertDialog.Builder(context, getResourceProvider());
-        b.setTitle(str(R.string.SofntEditorCreate));
+        b.setTitle(str(editGiftId == null ? R.string.SofntEditorCreate : R.string.SofntEditorSave));
         b.setMessage(sb.toString().trim());
         b.setPositiveButton(str(R.string.SofntGiftClose), null);
         showDialog(b.create());

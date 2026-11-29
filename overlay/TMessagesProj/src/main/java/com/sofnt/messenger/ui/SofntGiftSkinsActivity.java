@@ -134,7 +134,7 @@ public class SofntGiftSkinsActivity extends SofntListActivity {
             }
             if (requestCode == REQUEST_REPLACE) {
                 if (replaceIndex > 0 && replaceIndex < state.draft.skins.size()) {
-                    state.draft.skins.set(replaceIndex, new GiftDraft.Skin(state.draft.skins.get(replaceIndex).name, bytes));
+                    state.draft.skins.set(replaceIndex, state.draft.skins.get(replaceIndex).withData(bytes));
                     state.dirty = true;
                     refresh();
                 }
