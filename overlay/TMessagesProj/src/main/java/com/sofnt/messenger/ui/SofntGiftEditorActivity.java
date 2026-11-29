@@ -74,6 +74,7 @@ public class SofntGiftEditorActivity extends SofntListActivity {
 
         Row preview = new Row(TYPE_PREVIEW, d.name.isEmpty() ? str(R.string.SofntEditorNamePlaceholder) : d.name, null, null);
         preview.bitmap = state.preview;
+        preview.gifBytes = !d.skins.isEmpty() && d.skins.get(0).gif ? d.skins.get(0).data : null;
         preview.author = str(R.string.SofntGiftAuthorYou);
         if (!d.colors.isEmpty()) {
             GiftDraft.ColorOption c = d.colors.get(0);

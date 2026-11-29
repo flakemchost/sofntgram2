@@ -132,6 +132,15 @@ public class GiftCoreTest {
                 && GiftRarity.percent(200).equals("0.5%") && GiftRarity.percent(2).equals("50%") && GiftRarity.percent(1000).equals("0.1%")
                 && GiftRarity.percent(5000).equals("<0.1%") && GiftRarity.percent(0).equals("0%") && GiftRarity.percent(10).equals("10%"), "rarity percents");
 
+        // ---- animation rhythm: a random pause of 3 to 6 seconds
+        Random rnd = new Random(1);
+        int lo = Integer.MAX_VALUE, hi = 0; long sum = 0; final int rounds = 20000;
+        for (int i = 0; i < rounds; i++) { int d = GiftAnimationTiming.nextDelay(rnd); lo = Math.min(lo, d); hi = Math.max(hi, d); sum += d; }
+        check(lo >= 3000 && hi <= 6000, "pause stays inside 3000..6000 ms (" + lo + ".." + hi + ")");
+        check(lo < 3050 && hi > 5950, "pause really uses the whole range");
+        check(Math.abs(sum / (double) rounds - 4500) < 60, "average pause is about 4.5 s");
+        check(GiftAnimationTiming.MAX_ACTIVE >= 1, "a limit of simultaneous animations exists");
+
         // ---- numbering: create
         NumberTable t1 = GiftNumbering.create(g, 42);
         check(t1.size() == 27 && permutation(t1, g), "create: every combination exactly once, numbers 1..N");

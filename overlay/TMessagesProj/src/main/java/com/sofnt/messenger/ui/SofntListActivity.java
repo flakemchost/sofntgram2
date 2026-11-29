@@ -40,6 +40,7 @@ public abstract class SofntListActivity extends BaseFragment {
         boolean checked;      // TYPE_OPTION
         int swatchColor;      // TYPE_OPTION: color circle, or the backdrop of a TYPE_PREVIEW
         Bitmap bitmap;        // TYPE_OPTION: pattern picture; TYPE_PREVIEW: the gift picture
+        byte[] gifBytes;      // TYPE_PREVIEW: the GIF itself when the picture is animated
         String author;        // TYPE_PREVIEW
         boolean backdrop;     // TYPE_PREVIEW
 
@@ -202,7 +203,7 @@ public abstract class SofntListActivity extends BaseFragment {
                     ((SofntOptionCell) holder.itemView).bind(row.title, row.checked, row.swatchColor, row.bitmap);
                     break;
                 case TYPE_PREVIEW:
-                    ((PreviewCell) holder.itemView).card.bindPreview(row.title, row.author, row.bitmap, row.backdrop, row.swatchColor);
+                    ((PreviewCell) holder.itemView).card.bindPreview(row.title, row.author, row.bitmap, row.gifBytes, row.backdrop, row.swatchColor);
                     break;
             }
         }

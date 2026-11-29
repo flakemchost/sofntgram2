@@ -15,6 +15,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
 
+import com.sofnt.messenger.gifts.app.GiftAnimatedImage;
 import com.sofnt.messenger.gifts.app.GiftBitmaps;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -42,6 +43,7 @@ public class GiftCardView extends View {
     private final TextPaint authorPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint numberPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
+    private final GiftAnimatedImage anim = new GiftAnimatedImage(this);
 
     private String name = "";
     private String author = "";
@@ -80,6 +82,7 @@ public class GiftCardView extends View {
         this.patternFile = backdrop ? patternFile : null;
         this.image = GiftBitmaps.cached(imageFile, 400);
         this.pattern = GiftBitmaps.cached(this.patternFile, 128);
+        anim.setSource(imageFile, null, 400); // a GIF plays, with a pause of 3-6 s between rounds
         if (image == null && imageFile != null) {
             GiftBitmaps.load(imageFile, 400, b -> {
                 if (imageFile.equals(this.imageFile)) {
@@ -101,7 +104,7 @@ public class GiftCardView extends View {
     }
 
     /** Preview of a gift that is being made: the picture is already in memory. */
-    public void bindPreview(String name, String author, Bitmap picture, boolean backdrop, int backdropColor) {
+    public void bindPreview(String name, String author, Bitmap picture, byte[] gifBytes, boolean backdrop, int backdropColor) {
         this.name = name == null ? "" : name;
         this.author = author == null ? "" : author;
         this.number = 0;
@@ -112,7 +115,20 @@ public class GiftCardView extends View {
         this.patternFile = null;
         this.image = picture;
         this.pattern = null;
+        anim.setSource(null, gifBytes, 400);
         invalidate();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        anim.onAttached();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        anim.onDetached();
+        super.onDetachedFromWindow();
     }
 
     @Override
@@ -152,9 +168,9 @@ public class GiftCardView extends View {
             }
         }
 
-        if (image != null) {
-            final float inset = w * 0.16f;
-            rect.set(inset, inset, w - inset, w - inset);
+        final float inset = w * 0.16f;
+        rect.set(inset, inset, w - inset, w - inset);
+        if (!anim.draw(canvas, rect) && image != null) {
             float iw = image.getWidth(), ih = image.getHeight();
             float scale = Math.min(rect.width() / iw, rect.height() / ih);
             float dw = iw * scale, dh = ih * scale;

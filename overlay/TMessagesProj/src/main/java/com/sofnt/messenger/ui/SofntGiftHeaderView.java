@@ -16,6 +16,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
 
+import com.sofnt.messenger.gifts.app.GiftAnimatedImage;
 import com.sofnt.messenger.gifts.app.GiftBitmaps;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -46,6 +47,7 @@ public class SofntGiftHeaderView extends View {
     private final TextPaint subtitlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path clip = new Path();
+    private final GiftAnimatedImage anim = new GiftAnimatedImage(this);
 
     private String title = "";
     private int number;
@@ -83,6 +85,7 @@ public class SofntGiftHeaderView extends View {
         this.patternFile = backdrop ? patternFile : null;
         this.image = GiftBitmaps.cached(imageFile, 700);
         this.pattern = GiftBitmaps.cached(this.patternFile, 128);
+        anim.setSource(imageFile, null, 700); // a GIF plays, with a pause of 3-6 s between rounds
         if (image == null && imageFile != null) {
             GiftBitmaps.load(imageFile, 700, b -> {
                 if (imageFile.equals(this.imageFile)) {
@@ -101,6 +104,18 @@ public class SofntGiftHeaderView extends View {
             });
         }
         invalidate();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        anim.onAttached();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        anim.onDetached();
+        super.onDetachedFromWindow();
     }
 
     @Override
@@ -147,7 +162,8 @@ public class SofntGiftHeaderView extends View {
         }
         canvas.restore();
 
-        if (image != null) {
+        rect.set(picCx - picSize / 2f, picTop, picCx + picSize / 2f, picTop + picSize);
+        if (!anim.draw(canvas, rect) && image != null) {
             float iw = image.getWidth(), ih = image.getHeight();
             float scale = Math.min(picSize / iw, picSize / ih);
             float dw = iw * scale, dh = ih * scale;
