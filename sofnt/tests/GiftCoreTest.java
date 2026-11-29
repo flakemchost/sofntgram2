@@ -123,6 +123,14 @@ public class GiftCoreTest {
         check(GiftLink.parse("tg://nft?slug=PlushPepe-1234").number == 1234, "telegram app link");
         check(GiftLink.parse("hello") == null && GiftLink.parse(null) == null, "not a link");
         check(GiftLink.sofntUrl("my-gift", 7).equals("https://sofnt.gram/gift/my-gift/7"), "sofntUrl");
+        GiftLink nonum = GiftLink.parse("https://sofnt.gram/gift/my-gift");
+        check(nonum != null && nonum.kind == GiftLink.Kind.SOFNT && nonum.slug.equals("my-gift") && nonum.number == 0, "link without a number is the gift itself");
+        check(GiftLink.parse("sofnt.gram/gift/My-Gift/").number == 0 && GiftLink.parse("sofnt.gram/gift/my-gift/12").number == 12, "gift link variants");
+        check(GiftLink.parse("https://sofnt.gram/gift/my-gift/0") == null && GiftLink.parse("https://sofnt.gram/gift/") == null, "explicit zero and empty id refused");
+        check(GiftLink.sofntGiftUrl("my-gift").equals("https://sofnt.gram/gift/my-gift"), "sofntGiftUrl");
+        check(GiftRarity.percent(1).equals("100%") && GiftRarity.percent(3).equals("33%") && GiftRarity.percent(36).equals("2.8%")
+                && GiftRarity.percent(200).equals("0.5%") && GiftRarity.percent(2).equals("50%") && GiftRarity.percent(1000).equals("0.1%")
+                && GiftRarity.percent(5000).equals("<0.1%") && GiftRarity.percent(0).equals("0%") && GiftRarity.percent(10).equals("10%"), "rarity percents");
 
         // ---- numbering: create
         NumberTable t1 = GiftNumbering.create(g, 42);

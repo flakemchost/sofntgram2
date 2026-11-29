@@ -133,3 +133,12 @@
     <string name="SofntErrSize">The picture is too large in pixels</string>
     <string name="SofntErrSquare">A pattern must be square</string>
     <string name="SofntErrCombos">Too many variants</string>
+    <string name="SofntSheetAuthor">Author</string>
+    <string name="SofntSheetModel">Model</string>
+    <string name="SofntSheetPattern">Pattern</string>
+    <string name="SofntSheetBackdrop">Backdrop</string>
+    <string name="SofntSheetCount">Quantity</string>
+    <string name="SofntSheetCountValue">copies: %1$s, variants: %2$s</string>
+    <string name="SofntSheetMadeIn">Made in SoFNTgram</string>
+    <string name="SofntSheetCopyLink">Copy link</string>
+    <string name="SofntSheetLinkCopied">Link copied</string>

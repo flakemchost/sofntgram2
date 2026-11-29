@@ -133,3 +133,12 @@
     <string name="SofntErrSize">Изображение слишком большое в пикселях</string>
     <string name="SofntErrSquare">Узор должен быть квадратным</string>
     <string name="SofntErrCombos">Слишком много вариантов</string>
+    <string name="SofntSheetAuthor">Автор</string>
+    <string name="SofntSheetModel">Модель</string>
+    <string name="SofntSheetPattern">Узор</string>
+    <string name="SofntSheetBackdrop">Фон</string>
+    <string name="SofntSheetCount">Количество</string>
+    <string name="SofntSheetCountValue">экземпляров: %1$s, вариантов: %2$s</string>
+    <string name="SofntSheetMadeIn">Создан в SoFNTgram</string>
+    <string name="SofntSheetCopyLink">Скопировать ссылку</string>
+    <string name="SofntSheetLinkCopied">Ссылка скопирована</string>

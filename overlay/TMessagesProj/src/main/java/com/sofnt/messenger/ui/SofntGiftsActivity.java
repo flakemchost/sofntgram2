@@ -318,15 +318,9 @@ public class SofntGiftsActivity extends BaseFragment {
                     break;
             }
         } else if (tag instanceof String) {
-            final String giftId = (String) tag;
-            Utilities.globalQueue.postRunnable(() -> {
-                Gift g = SofntGifts.repo().readGift(giftId);
-                if (g != null) {
-                    AndroidUtilities.runOnUIThread(() -> SofntGiftDialogs.showCatalogGift(this, g));
-                }
-            });
+            SofntGiftSheet.showCatalog(this, (String) tag);
         } else if (tag instanceof GiftInstance) {
-            SofntGiftDialogs.showInstance(this, (GiftInstance) tag, this::loadData);
+            SofntGiftSheet.showInstance(this, (GiftInstance) tag, this::loadData);
         }
     }
 
