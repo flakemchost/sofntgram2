@@ -149,11 +149,11 @@ public class GiftStorageTest {
         LinkedHashMap<String, byte[]> flat = goodGift(); flat.put("patterns/stars.png", image("png", 64, 32));
         check(run(repo5, flat, "", false).errors.contains("image_not_square: stars"), "non-square pattern refused");
         LinkedHashMap<String, byte[]> fakePng = goodGift(); fakePng.put("default/card.png", "hello".getBytes());
-        check(run(repo5, fakePng, "", false).errors.contains("image_not_png: default"), "fake png refused");
+        check(run(repo5, fakePng, "", false).errors.contains("media_unknown_format: default"), "fake png refused");
         LinkedHashMap<String, byte[]> gifAsPng = goodGift(); gifAsPng.put("golden/card.gif", image("png", 32, 32));
-        check(run(repo5, gifAsPng, "", false).errors.contains("image_not_gif: golden"), "png inside card.gif refused");
-        LinkedHashMap<String, byte[]> hugeCard = goodGift(); hugeCard.put("default/card.png", image("png", 2000, 10));
-        check(run(repo5, hugeCard, "", false).errors.contains("image_too_large_px: default"), "card side limit");
+        check(run(repo5, gifAsPng, "", false).errors.contains("media_extension_mismatch: golden"), "png inside card.gif refused");
+        LinkedHashMap<String, byte[]> hugeCard = goodGift(); hugeCard.put("default/card.png", image("png", 3000, 10));
+        check(run(repo5, hugeCard, "", false).errors.contains("media_too_large_px: default"), "card side limit is 2048");
         check(repo5.listGiftIds().isEmpty(), "still nothing saved after refused imports");
 
         // ---- invalid gift data in the file

@@ -16,10 +16,17 @@ public final class GiftLimits {
     public static final int MAX_SKINS_TECHNICAL = 1000;
     public static final long MAX_COMBINATIONS = 5_000_000L;
 
-    /** Files (checked when a file is imported, not by the JSON validator). */
+    /**
+     * Whole gift: all pictures together. A regular user can have up to 10 skins of 16 MB, so the total is capped well below that;
+     * supporters have no limit on skins and get more room.
+     */
+    public static final long MAX_GIFT_BYTES_REGULAR = 96L * 1024 * 1024;
+    public static final long MAX_GIFT_BYTES_SUPPORTER = 384L * 1024 * 1024;
+
+    /** Largest file that is read when somebody picks one (the sizes per format are in GiftMedia). */
+    public static final long MEDIA_READ_MAX_BYTES = GiftMedia.MAX_BYTES_IMAGE;
+
+    /** Patterns (small PNG pictures). The pictures of skins are checked by GiftMedia. */
     public static final int PATTERN_SIDE_MAX_PX = 128;
     public static final long PATTERN_MAX_BYTES = 256L * 1024;
-    public static final int CARD_SIDE_MAX_PX = 1024;
-    public static final long CARD_PNG_MAX_BYTES = 3L * 1024 * 1024;
-    public static final long CARD_GIF_MAX_BYTES = 8L * 1024 * 1024;
 }

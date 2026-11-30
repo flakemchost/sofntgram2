@@ -17,7 +17,7 @@ import com.sofnt.messenger.gifts.Gift;
 import com.sofnt.messenger.gifts.GiftBuilder;
 import com.sofnt.messenger.gifts.GiftDraft;
 import com.sofnt.messenger.gifts.GiftEditing;
-import com.sofnt.messenger.gifts.GiftImages;
+import com.sofnt.messenger.gifts.GiftMedia;
 import com.sofnt.messenger.gifts.GiftLimits;
 import com.sofnt.messenger.gifts.GiftNumbering;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
@@ -94,7 +94,7 @@ public class SofntGiftEditorActivity extends SofntListActivity {
 
         Row preview = new Row(TYPE_PREVIEW, d.name.isEmpty() ? str(R.string.SofntEditorNamePlaceholder) : d.name, null, null);
         preview.bitmap = state.preview;
-        preview.gifBytes = !d.skins.isEmpty() && d.skins.get(0).gif ? d.skins.get(0).data : null;
+        preview.gifBytes = d.skins.isEmpty() ? null : d.skins.get(0).data; // the preview plays GIF, WebP and TGS
         preview.author = str(R.string.SofntGiftAuthorYou);
         if (!d.colors.isEmpty()) {
             GiftDraft.ColorOption c = d.colors.get(0);
@@ -103,7 +103,7 @@ public class SofntGiftEditorActivity extends SofntListActivity {
         }
         rows.add(preview);
 
-        String imageValue = d.skins.isEmpty() ? str(R.string.SofntGiftNotSet) : (d.skins.get(0).gif ? "GIF" : "PNG");
+        String imageValue = d.skins.isEmpty() ? str(R.string.SofntGiftNotSet) : d.skins.get(0).format;
         rows.add(new Row(TYPE_ROW, str(R.string.SofntEditorImage), imageValue, ROW_IMAGE));
         rows.add(new Row(TYPE_ROW, str(R.string.SofntEditorName), d.name.isEmpty() ? str(R.string.SofntGiftNotSet) : d.name, ROW_NAME));
         rows.add(new Row(TYPE_ROW, str(R.string.SofntEditorSkins), String.valueOf(Math.max(0, d.skins.size() - 1)), ROW_SKINS));
@@ -173,12 +173,7 @@ public class SofntGiftEditorActivity extends SofntListActivity {
 
     /** @return null when the file is a fine card picture, otherwise a problem code */
     static String checkCard(byte[] bytes) {
-        if (bytes == null) {
-            return "image_unreadable";
-        }
-        boolean gif = GiftImages.isGif(bytes);
-        return GiftImages.check(bytes, gif, GiftLimits.CARD_SIDE_MAX_PX, false,
-                gif ? GiftLimits.CARD_GIF_MAX_BYTES : GiftLimits.CARD_PNG_MAX_BYTES, SofntGifts.PROBE);
+        return GiftMedia.check(bytes); // PNG, GIF, WebP, TGS or RIV, with the limits of each
     }
 
     // ------------------------------------------------------------------ editing a gift that exists

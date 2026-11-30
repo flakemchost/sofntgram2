@@ -94,9 +94,14 @@ public final class GiftZipImport {
                 errors.add("skin_card_missing: " + s.id);
                 continue;
             }
-            boolean gif = info.cardFile.endsWith(".gif");
-            String problem = GiftImages.check(data, gif, GiftLimits.CARD_SIDE_MAX_PX, false,
-                    gif ? GiftLimits.CARD_GIF_MAX_BYTES : GiftLimits.CARD_PNG_MAX_BYTES, probe);
+            String problem = GiftMedia.check(data);
+            if (problem == null) {
+                GiftMedia.Type real = GiftMedia.detect(data);
+                String ext = info.cardFile.substring(info.cardFile.lastIndexOf('.') + 1);
+                if (real == null || !real.ext.equals(ext)) {
+                    problem = "media_extension_mismatch"; // card.gif that is really a PNG, and so on
+                }
+            }
             if (problem != null) {
                 errors.add(problem + ": " + s.id);
                 continue;
@@ -120,6 +125,15 @@ public final class GiftZipImport {
             toSave.put(p.file, data);
         }
         if (!errors.isEmpty()) {
+            return new Result(null, errors);
+        }
+
+        long total = 0;
+        for (byte[] f : toSave.values()) {
+            total += f.length;
+        }
+        if (total > GiftLimits.MAX_GIFT_BYTES_SUPPORTER) {
+            errors.add("gift_too_heavy");
             return new Result(null, errors);
         }
 

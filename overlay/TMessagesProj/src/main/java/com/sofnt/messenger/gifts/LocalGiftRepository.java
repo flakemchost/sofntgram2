@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  */
 public final class LocalGiftRepository {
     private static final Object LOCK = new Object();
-    private static final Pattern SKIN_FILE_KEY = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*/card\\.(png|gif)");
+    private static final Pattern SKIN_FILE_KEY = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*/card\\.(png|gif|webp|tgs|riv)");
     private static final Pattern PATTERN_FILE_KEY = Pattern.compile("patterns/[a-z0-9][a-z0-9._-]{0,63}\\.png");
 
     private final File root;
@@ -41,6 +41,10 @@ public final class LocalGiftRepository {
             throw new IllegalArgumentException("bad gift id");
         }
         return new File(giftsDir(), id);
+    }
+
+    private File reportsFile(long userId) {
+        return new File(new File(new File(root, "users"), String.valueOf(userId)), "reports.json");
     }
 
     private File collectionFile(long userId) {
@@ -117,7 +121,7 @@ public final class LocalGiftRepository {
 
     /** The card image or animation of a skin (the file may not exist if the data is damaged). */
     public File skinCardFile(String giftId, Gift.SkinEntry skin, SkinInfo info) {
-        if (!GiftText.isValidId(skin.directory) || !info.cardFile.matches("card\\.(png|gif)")) {
+        if (!GiftText.isValidId(skin.directory) || !info.cardFile.matches("card\\.(png|gif|webp|tgs|riv)")) {
             return null;
         }
         return new File(new File(giftDir(giftId), skin.directory), info.cardFile);
@@ -220,6 +224,27 @@ public final class LocalGiftRepository {
     }
 
     // ------------------------------------------------------------------ collections
+
+    /** The reports a user has made (they wait here for the server). */
+    public List<GiftReports.Report> readReports(long userId) {
+        synchronized (LOCK) {
+            File f = reportsFile(userId);
+            if (!f.isFile()) {
+                return new ArrayList<>();
+            }
+            try {
+                return GiftReports.parse(readText(f));
+            } catch (IOException | GiftFormatException e) {
+                return new ArrayList<>();
+            }
+        }
+    }
+
+    public void writeReports(long userId, List<GiftReports.Report> list) throws IOException {
+        synchronized (LOCK) {
+            writeText(reportsFile(userId), GiftReports.toJson(list));
+        }
+    }
 
     /** Ids of all users that have a collection saved on this device. */
     public List<Long> listCollectionUsers() {

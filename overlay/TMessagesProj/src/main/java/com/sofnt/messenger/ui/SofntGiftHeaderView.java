@@ -16,7 +16,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
 
-import com.sofnt.messenger.gifts.app.GiftAnimatedImage;
+import com.sofnt.messenger.gifts.app.GiftMediaPlayer;
 import com.sofnt.messenger.gifts.app.GiftBitmaps;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -47,7 +47,7 @@ public class SofntGiftHeaderView extends View {
     private final TextPaint subtitlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path clip = new Path();
-    private final GiftAnimatedImage anim = new GiftAnimatedImage(this);
+    private final GiftMediaPlayer anim = new GiftMediaPlayer(this);
 
     private String title = "";
     private int number;

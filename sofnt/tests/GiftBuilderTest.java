@@ -85,13 +85,13 @@ public class GiftBuilderTest {
 
         // image problems
         GiftDraft img = draft(); img.skins.set(0, new GiftDraft.Skin("Default", "not an image".getBytes()));
-        check(build(img, new HashSet<>()).errors.contains("image_not_png: Default"), "fake image refused");
+        check(build(img, new HashSet<>()).errors.contains("media_unknown_format: Default"), "fake image refused");
         img = draft(); img.patterns.set(1, new GiftDraft.PatternOption("Stars", GiftStorageTest.image("png", 200, 200)));
         check(build(img, new HashSet<>()).errors.contains("image_too_large_px: Stars"), "pattern over 128 refused");
         img = draft(); img.patterns.set(1, new GiftDraft.PatternOption("Stars", GiftStorageTest.image("png", 100, 50)));
         check(build(img, new HashSet<>()).errors.contains("image_not_square: Stars"), "non-square pattern refused");
-        img = draft(); img.skins.set(0, new GiftDraft.Skin("Default", GiftStorageTest.image("png", 1500, 20)));
-        check(build(img, new HashSet<>()).errors.contains("image_too_large_px: Default"), "huge card refused");
+        img = draft(); img.skins.set(0, new GiftDraft.Skin("Default", GiftStorageTest.image("png", 3000, 20)));
+        check(build(img, new HashSet<>()).errors.contains("media_too_large_px: Default"), "card over 2048 refused");
 
         // colors with the same name stay distinct
         GiftDraft dup = draft(); dup.colors.add(new GiftDraft.ColorOption("Cherry Red", 1, 2, 3));

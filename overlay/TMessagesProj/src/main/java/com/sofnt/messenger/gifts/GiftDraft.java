@@ -21,8 +21,9 @@ public final class GiftDraft {
     public static final class Skin {
         public String id;     // null for a new skin; an existing skin keeps its id when the gift is edited
         public String name;
-        public byte[] data;   // PNG or GIF file
-        public boolean gif;
+        public byte[] data;   // PNG, GIF, WebP, TGS or RIV file
+        public String format; // "PNG", "GIF", "WEBP", "TGS", "RIV", or "?" when the file is not recognised
+        public boolean animated;
 
         public Skin(String name, byte[] data) {
             this(null, name, data);
@@ -32,7 +33,9 @@ public final class GiftDraft {
             this.id = id;
             this.name = name;
             this.data = data;
-            this.gif = GiftImages.isGif(data);
+            GiftMedia.Info info = GiftMedia.analyze(data);
+            this.format = info == null ? "?" : info.type.ext.toUpperCase(java.util.Locale.ROOT);
+            this.animated = info != null && info.animated;
         }
 
         /** The same skin (same id and name) with another picture. */

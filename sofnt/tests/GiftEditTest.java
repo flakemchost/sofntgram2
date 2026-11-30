@@ -52,7 +52,7 @@ public class GiftEditTest {
         check(old.size() == 12, "12 variants at the start");
         GiftDraft d = GiftEditing.draftFrom(repo, g);
         check(d.editingGiftId.equals("edit-me") && d.name.equals("Edit Me") && d.authorId == 42, "draft fields");
-        check(d.skins.size() == 2 && d.skins.get(0).id.equals("default") && d.skins.get(1).id.equals("golden") && d.skins.get(1).gif, "skins with ids, standard first, gif kept");
+        check(d.skins.size() == 2 && d.skins.get(0).id.equals("default") && d.skins.get(1).id.equals("golden") && d.skins.get(1).format.equals("GIF"), "skins with ids, standard first, gif kept");
         check(d.colors.size() == 3 && d.colors.get(1).id.equals("cherry-red") && d.patterns.size() == 2 && d.patterns.get(0).data == null && d.patterns.get(1).data != null, "colors and patterns with ids");
 
         // ---- an edit that changes nothing keeps everything, numbers too

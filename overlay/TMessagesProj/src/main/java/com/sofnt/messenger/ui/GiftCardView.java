@@ -15,7 +15,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
 
-import com.sofnt.messenger.gifts.app.GiftAnimatedImage;
+import com.sofnt.messenger.gifts.app.GiftMediaPlayer;
 import com.sofnt.messenger.gifts.app.GiftBitmaps;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -43,7 +43,7 @@ public class GiftCardView extends View {
     private final TextPaint authorPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint numberPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
-    private final GiftAnimatedImage anim = new GiftAnimatedImage(this);
+    private final GiftMediaPlayer anim = new GiftMediaPlayer(this);
 
     private String name = "";
     private String author = "";

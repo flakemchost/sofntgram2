@@ -14,7 +14,7 @@ import android.view.View;
 import androidx.annotation.RequiresApi;
 
 import com.sofnt.messenger.gifts.GiftAnimationTiming;
-import com.sofnt.messenger.gifts.GiftImages;
+import com.sofnt.messenger.gifts.GiftMedia;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Utilities;
@@ -34,7 +34,6 @@ import java.util.Random;
  */
 public final class GiftAnimatedImage {
     private static final Random RANDOM = new Random();
-    private static int active; // how many play right now, main thread only
 
     private final View host;
     private Drawable drawable;
@@ -96,8 +95,11 @@ public final class GiftAnimatedImage {
             clear();
             return;
         }
-        boolean gif = file != null ? file.getName().toLowerCase(Locale.ROOT).endsWith(".gif") : GiftImages.isGif(bytes);
-        if (!gif) {
+        String name = file != null ? file.getName().toLowerCase(Locale.ROOT) : "";
+        GiftMedia.Type type = file != null ? null : GiftMedia.detect(bytes);
+        boolean animatable = file != null ? name.endsWith(".gif") || name.endsWith(".webp")
+                : type == GiftMedia.Type.GIF || type == GiftMedia.Type.WEBP;
+        if (!animatable) { // a still WebP is also decoded here, but it does not animate, so the view draws its still picture
             clear();
             return;
         }
@@ -179,7 +181,7 @@ public final class GiftAnimatedImage {
         if (!attached || drawable == null || playing) {
             return;
         }
-        if (active >= GiftAnimationTiming.MAX_ACTIVE) {
+        if (!GiftPlayback.tryAcquire()) {
             scheduleNext(); // no free place now, try again after a while
             return;
         }
@@ -187,20 +189,20 @@ public final class GiftAnimatedImage {
         a.start();
         if (!a.isRunning() && !reloaded) {
             // the drawable did not start again after it had finished: make a fresh one, once
+            GiftPlayback.release();
             reloaded = true;
             drawable.setCallback(null);
             drawable = null;
             decode();
             return;
         }
-        active++;
         playing = true;
     }
 
     private void stopPlaying() {
         if (playing) {
             playing = false;
-            active--;
+            GiftPlayback.release();
             if (drawable instanceof Animatable) {
                 ((Animatable) drawable).stop();
             }
@@ -212,7 +214,7 @@ public final class GiftAnimatedImage {
             return;
         }
         playing = false;
-        active--;
+        GiftPlayback.release();
         reloaded = false;
         scheduleNext();
     }

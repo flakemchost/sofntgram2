@@ -96,16 +96,15 @@ public final class GiftBuilder {
         for (int i = 0; i < d.skins.size(); i++) {
             GiftDraft.Skin s = d.skins.get(i);
             String id = skinIds.get(i);
-            boolean gif = GiftImages.isGif(s.data);
-            String problem = GiftImages.check(s.data, gif, GiftLimits.CARD_SIDE_MAX_PX, false,
-                    gif ? GiftLimits.CARD_GIF_MAX_BYTES : GiftLimits.CARD_PNG_MAX_BYTES, probe);
+            String problem = GiftMedia.check(s.data);
             if (problem != null) {
                 errors.add(problem + ": " + s.name);
                 continue;
             }
-            String cardFile = gif ? "card.gif" : "card.png";
+            GiftMedia.Info media = GiftMedia.analyze(s.data);
+            String cardFile = "card." + media.type.ext;
             g.skins.add(new Gift.SkinEntry(id, s.name, id));
-            infos.put(id, new SkinInfo(id, s.name, i == 0, cardFile, gif ? SkinInfo.TYPE_ANIMATION : SkinInfo.TYPE_IMAGE));
+            infos.put(id, new SkinInfo(id, s.name, i == 0, cardFile, GiftMedia.cardType(media)));
             files.put(id + "/" + cardFile, s.data);
         }
 
@@ -147,6 +146,13 @@ public final class GiftBuilder {
 
         if (errors.isEmpty()) {
             errors.addAll(GiftValidator.validate(g, infos, d.supporter));
+            long total = 0;
+            for (byte[] f : files.values()) {
+                total += f.length;
+            }
+            if (total > (d.supporter ? GiftLimits.MAX_GIFT_BYTES_SUPPORTER : GiftLimits.MAX_GIFT_BYTES_REGULAR)) {
+                errors.add("gift_too_heavy");
+            }
         }
         if (!errors.isEmpty()) {
             return new Built(null, null, null, null, errors);

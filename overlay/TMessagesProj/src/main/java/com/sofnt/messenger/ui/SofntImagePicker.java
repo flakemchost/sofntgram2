@@ -24,8 +24,7 @@ public final class SofntImagePicker {
     public static void pick(BaseFragment fragment, int requestCode) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("image/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/png", "image/gif"});
+        intent.setType("*/*"); // PNG, GIF, WebP, TGS, RIV: the kind is found from the content of the file, not from its name
         fragment.startActivityForResult(intent, requestCode);
     }
 
@@ -42,7 +41,7 @@ public final class SofntImagePicker {
                     boolean tooBig = false;
                     while ((n = in.read(buf)) > 0) {
                         total += n;
-                        if (total > GiftLimits.CARD_GIF_MAX_BYTES) {
+                        if (total > GiftLimits.MEDIA_READ_MAX_BYTES) {
                             tooBig = true;
                             break;
                         }

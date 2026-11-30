@@ -37,6 +37,7 @@ import org.telegram.ui.ActionBar.Theme;
 
 import java.io.File;
 import java.text.NumberFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -312,16 +313,22 @@ public final class SofntGiftSheet {
         if (context == null) {
             return;
         }
+        List<CharSequence> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add(s(R.string.SofntSheetCopyLink));
+        actions.add(() -> copyLink(context, GiftLink.sofntUrl(g.id, inst.number)));
+        labels.add(s(R.string.SofntGiftRemoveFromCollection));
+        actions.add(() -> {
+            sheet.dismiss();
+            SofntGiftDialogs.confirmRemove(f, inst, onChanged);
+        });
+        if (SofntGiftReportFlow.canReport(f, g)) {
+            labels.add(s(R.string.SofntReport));
+            actions.add(() -> SofntGiftReportFlow.start(f, g, inst.number));
+        }
         AlertDialog.Builder b = new AlertDialog.Builder(context, f.getResourceProvider());
         b.setTitle(g.name + " #" + inst.number);
-        b.setItems(new CharSequence[]{s(R.string.SofntSheetCopyLink), s(R.string.SofntGiftRemoveFromCollection)}, (dialog, which) -> {
-            if (which == 0) {
-                copyLink(context, GiftLink.sofntUrl(g.id, inst.number));
-            } else {
-                sheet.dismiss();
-                SofntGiftDialogs.confirmRemove(f, inst, onChanged);
-            }
-        });
+        b.setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run());
         f.showDialog(b.create());
     }
 
@@ -331,20 +338,24 @@ public final class SofntGiftSheet {
         if (context == null) {
             return;
         }
-        final boolean canEdit = GiftEditing.canEdit(g, own, false);
-        CharSequence[] items = canEdit
-                ? new CharSequence[]{s(R.string.SofntSheetCopyLink), s(R.string.SofntSheetEdit)}
-                : new CharSequence[]{s(R.string.SofntSheetCopyLink)};
-        AlertDialog.Builder b = new AlertDialog.Builder(context, f.getResourceProvider());
-        b.setTitle(g.name);
-        b.setItems(items, (dialog, which) -> {
-            if (which == 0) {
-                copyLink(context, GiftLink.sofntGiftUrl(g.id));
-            } else {
+        List<CharSequence> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add(s(R.string.SofntSheetCopyLink));
+        actions.add(() -> copyLink(context, GiftLink.sofntGiftUrl(g.id)));
+        if (GiftEditing.canEdit(g, own, false)) {
+            labels.add(s(R.string.SofntSheetEdit));
+            actions.add(() -> {
                 sheet.dismiss();
                 f.presentFragment(new SofntGiftEditorActivity(g.id));
-            }
-        });
+            });
+        }
+        if (SofntGiftReportFlow.canReport(f, g)) {
+            labels.add(s(R.string.SofntReport));
+            actions.add(() -> SofntGiftReportFlow.start(f, g, 0));
+        }
+        AlertDialog.Builder b = new AlertDialog.Builder(context, f.getResourceProvider());
+        b.setTitle(g.name);
+        b.setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run());
         f.showDialog(b.create());
     }
 

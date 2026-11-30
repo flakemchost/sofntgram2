@@ -46,7 +46,7 @@ public class SofntGiftSkinsActivity extends SofntListActivity {
         rows.add(new Row(TYPE_SHADOW, null, null, null));
         for (int i = 0; i < state.draft.skins.size(); i++) {
             GiftDraft.Skin s = state.draft.skins.get(i);
-            String value = (i == 0 ? str(R.string.SofntSkinStandard) + ", " : "") + (s.gif ? "GIF" : "PNG");
+            String value = (i == 0 ? str(R.string.SofntSkinStandard) + ", " : "") + s.format;
             rows.add(new Row(TYPE_ROW, s.name, value, i));
         }
         String info = supporter() ? str(R.string.SofntSkinsUnlimited)

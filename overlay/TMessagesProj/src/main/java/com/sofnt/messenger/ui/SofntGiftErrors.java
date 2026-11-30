@@ -31,16 +31,30 @@ public final class SofntGiftErrors {
             case "image_not_gif":
             case "image_unreadable":
             case "image_empty":
+            case "media_unknown_format":
+            case "media_unreadable":
+            case "media_empty":
                 res = R.string.SofntErrImage;
                 break;
             case "image_too_heavy":
+            case "media_too_heavy":
                 res = R.string.SofntErrHeavy;
                 break;
             case "image_too_large_px":
+            case "media_too_large_px":
                 res = R.string.SofntErrSize;
                 break;
             case "image_not_square":
                 res = R.string.SofntErrSquare;
+                break;
+            case "media_too_long":
+                res = R.string.SofntErrTooLong;
+                break;
+            case "media_extension_mismatch":
+                res = R.string.SofntErrMismatch;
+                break;
+            case "gift_too_heavy":
+                res = R.string.SofntErrGiftHeavy;
                 break;
             case "not_allowed":
                 res = R.string.SofntErrNotAllowed;

@@ -16,7 +16,7 @@ public final class GiftValidator {
     private GiftValidator() {}
 
     private static final Pattern PATTERN_FILE = Pattern.compile("patterns/[a-z0-9][a-z0-9._-]{0,63}\\.png");
-    private static final Pattern CARD_FILE = Pattern.compile("card\\.(png|gif)");
+    private static final Pattern CARD_FILE = Pattern.compile("card\\.(png|gif|webp|tgs|riv)");
 
     /**
      * @param infos     info.json of every skin by skin id, or null to skip the checks that need them
@@ -75,8 +75,7 @@ public final class GiftValidator {
                 }
                 if (!s.id.equals(i.id) || !s.name.equals(i.name)) e.add("skin_info_mismatch: " + s.id);
                 if (!CARD_FILE.matcher(i.cardFile).matches()) e.add("skin_card_file_invalid: " + s.id);
-                else if (i.cardFile.endsWith(".png") != SkinInfo.TYPE_IMAGE.equals(i.cardType)
-                        || i.cardFile.endsWith(".gif") != SkinInfo.TYPE_ANIMATION.equals(i.cardType)) {
+                else if (!cardTypeFits(i.cardFile, i.cardType)) {
                     e.add("skin_card_type_mismatch: " + s.id);
                 }
                 if (i.isDefault) defaults++;
@@ -84,6 +83,14 @@ public final class GiftValidator {
             if (!g.skins.isEmpty() && defaults != 1) e.add("skin_default_must_be_exactly_one");
         }
         return e;
+    }
+
+    /** png is an image, gif and tgs are animations, riv is rive, and webp may be either (the file itself says which). */
+    private static boolean cardTypeFits(String file, String type) {
+        if (file.endsWith(".png")) return SkinInfo.TYPE_IMAGE.equals(type);
+        if (file.endsWith(".gif") || file.endsWith(".tgs")) return SkinInfo.TYPE_ANIMATION.equals(type);
+        if (file.endsWith(".riv")) return SkinInfo.TYPE_RIVE.equals(type);
+        return SkinInfo.TYPE_IMAGE.equals(type) || SkinInfo.TYPE_ANIMATION.equals(type); // webp
     }
 
     private static boolean inByte(int v) {
