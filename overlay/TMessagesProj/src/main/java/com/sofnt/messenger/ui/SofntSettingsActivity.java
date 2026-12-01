@@ -60,6 +60,10 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
     private int giftsSectionRow;
     private int streamerRow;
     private int streamerInfoRow;
+    private int autoHideHeaderRow;
+    private int autoHideRecentsRow;
+    private int autoHideAlwaysRow;
+    private int autoHideInfoRow;
     private int hideHeaderRow;
     private int hideRow;
     private int hideAppRow;
@@ -103,6 +107,10 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         giftsSectionRow = rowCount++;
         streamerRow = rowCount++;
         streamerInfoRow = rowCount++;
+        autoHideHeaderRow = rowCount++;
+        autoHideRecentsRow = rowCount++;
+        autoHideAlwaysRow = rowCount++;
+        autoHideInfoRow = rowCount++;
         hideHeaderRow = rowCount++;
         hideRow = rowCount++;
         hideAppRow = rowCount++;
@@ -153,6 +161,14 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
             } else if (position == streamerRow) {
                 boolean enabled = !SofntConfig.isStreamerMode();
                 SofntConfig.put(SofntKeys.STREAMER_MODE, enabled);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(enabled);
+                }
+            } else if (position == autoHideRecentsRow || position == autoHideAlwaysRow) {
+                String key = position == autoHideRecentsRow ? SofntKeys.AUTOHIDE_RECENTS : SofntKeys.AUTOHIDE_ALWAYS;
+                boolean enabled = !SofntConfig.getBoolean(key);
+                SofntConfig.put(key, enabled);
+                com.sofnt.messenger.hide.SofntAutoHide.refresh();
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(enabled);
                 }
@@ -276,18 +292,18 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow;
+            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow;
         }
 
         @Override
         public int getItemViewType(int position) {
-            if (position == profileHeaderRow || position == aboutHeaderRow || position == hideHeaderRow) {
+            if (position == profileHeaderRow || position == aboutHeaderRow || position == hideHeaderRow || position == autoHideHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == streamerRow || position == hideRow || position == hideIconRow) {
+            } else if (position == streamerRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideIconRow) {
                 return TYPE_CHECK;
             } else if (position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == versionRow || position == hideAppRow || position == hidePinRow) {
                 return TYPE_VALUE;
-            } else if (position == streamerInfoRow || position == aboutInfoRow || position == hideInfoRow) {
+            } else if (position == streamerInfoRow || position == autoHideInfoRow || position == aboutInfoRow || position == hideInfoRow) {
                 return TYPE_INFO;
             }
             return TYPE_SHADOW;
@@ -329,12 +345,18 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                             ? LocaleController.getString(R.string.SofntSettingsProfile)
                             : position == hideHeaderRow
                             ? LocaleController.getString(R.string.SofntHideHeader)
+                            : position == autoHideHeaderRow
+                            ? LocaleController.getString(R.string.SofntAutoHideHeader)
                             : LocaleController.getString(R.string.SofntSettingsAbout));
                     break;
                 }
                 case TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
-                    if (position == hideRow) {
+                    if (position == autoHideRecentsRow) {
+                        cell.setTextAndCheck(LocaleController.getString(R.string.SofntAutoHideRecents), SofntConfig.getBoolean(SofntKeys.AUTOHIDE_RECENTS), false);
+                    } else if (position == autoHideAlwaysRow) {
+                        cell.setTextAndCheck(LocaleController.getString(R.string.SofntAutoHideAlways), SofntConfig.getBoolean(SofntKeys.AUTOHIDE_ALWAYS), false);
+                    } else if (position == hideRow) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntHideMode), DisguiseManager.isEnabled(), false);
                     } else if (position == hideIconRow) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntHideIcon), SofntConfig.getBoolean(SofntKeys.HIDE_ICON_HIDDEN), false);
@@ -387,6 +409,8 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                     cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                     cell.setText(position == streamerInfoRow
                             ? LocaleController.getString(R.string.SofntStreamerModeInfo)
+                            : position == autoHideInfoRow
+                            ? LocaleController.getString(R.string.SofntAutoHideInfo)
                             : position == hideInfoRow
                             ? LocaleController.getString(R.string.SofntHideModeInfo) + "\n\n" + LocaleController.getString(R.string.SofntHideIconInfo)
                             : LocaleController.getString(R.string.SofntAboutInfo));

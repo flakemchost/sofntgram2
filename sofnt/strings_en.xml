@@ -9,6 +9,10 @@
     <string name="SofntSettingsAbout">About</string>
     <string name="SofntStreamerMode">Streamer mode</string>
     <string name="SofntStreamerModeInfo">Hides your phone number on screen while you record or share it.</string>
+    <string name="SofntAutoHideHeader">Auto-hide content</string>
+    <string name="SofntAutoHideRecents">Hide in recent apps</string>
+    <string name="SofntAutoHideAlways">Hide on screen sharing and screenshots</string>
+    <string name="SofntAutoHideInfo">The window turns black in the list of recent apps (first switch), and also in screen recording, screen sharing and screenshots (second switch, works all the time). Nothing changes inside Telegram.</string>
     <string name="SofntPhoneAsTelegram">same as in Telegram</string>
     <string name="SofntVersion">Version</string>
     <string name="SofntAboutInfo">More settings (history, chat archive, cache) appear here together with their features.</string>

@@ -549,4 +549,15 @@ patch(J + "ui/SettingsActivity.java",
       "                textView.setRightDrawable(sofntStatus);\n"
       "            }\n", "M", skip_if="sofntStatus")
 
+# ---------------------------------------------------------------- auto-hide content (FR-79)
+LA = J + "ui/LaunchActivity.java"
+patch(LA, "() -> SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture);\n        flagSecureReason.attach();\n",
+      "() -> (SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture) || com.sofnt.messenger.hide.SofntAutoHide.shouldSecure());\n"
+      "        flagSecureReason.attach();\n        com.sofnt.messenger.hide.SofntAutoHide.bind(() -> flagSecureReason.invalidate());\n", \
+      "M", skip_if="SofntAutoHide.bind(")
+patch(LA, "        super.onPause();\n        isResumed = false;\n",
+      "        super.onPause();\n        isResumed = false;\n        com.sofnt.messenger.hide.SofntAutoHide.setPaused(true);\n", "M", skip_if="SofntAutoHide.setPaused(true)")
+patch(LA, "        super.onResume();\n        WidgetMedia.onAppPaused(false);\n        isResumed = true;\n",
+      "        super.onResume();\n        WidgetMedia.onAppPaused(false);\n        isResumed = true;\n        com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n", "M", skip_if="SofntAutoHide.setPaused(false)")
+
 print("prepare: done")

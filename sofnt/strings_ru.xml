@@ -9,6 +9,10 @@
     <string name="SofntSettingsAbout">О приложении</string>
     <string name="SofntStreamerMode">Режим стримера</string>
     <string name="SofntStreamerModeInfo">Скрывает номер телефона на экране, пока ты записываешь или показываешь его.</string>
+    <string name="SofntAutoHideHeader">Автоскрытие содержимого</string>
+    <string name="SofntAutoHideRecents">Скрывать в списке недавних</string>
+    <string name="SofntAutoHideAlways">Скрывать при показе экрана и скриншотах</string>
+    <string name="SofntAutoHideInfo">Окно становится чёрным в списке недавних приложений (первый переключатель), а также при записи экрана, трансляции и скриншотах (второй переключатель, работает всегда). Внутри Telegram ничего не меняется.</string>
     <string name="SofntPhoneAsTelegram">как в Telegram</string>
     <string name="SofntVersion">Версия</string>
     <string name="SofntAboutInfo">Остальные настройки (история, архив чатов, кэш) появятся здесь вместе с функциями.</string>
