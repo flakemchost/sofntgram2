@@ -566,4 +566,9 @@ patch(LA, "com.sofnt.messenger.hide.SofntAutoHide.setPaused(true);\n",
 patch(LA, "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n",
       "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n        com.sofnt.messenger.ping.SofntPing.onResume(this);\n", "M", skip_if="SofntPing.onResume(this)")
 
+# ping editor takes the back button first (FR-49)
+patch(LA, "    public boolean onBackPressed(boolean invoked) {\n        if (FloatingDebugController.onBackPressed(invoked)) {\n",
+      "    public boolean onBackPressed(boolean invoked) {\n        if (com.sofnt.messenger.ping.SofntPing.onBack(invoked)) {\n            return false;\n        }\n        if (FloatingDebugController.onBackPressed(invoked)) {\n",
+      "M", skip_if="SofntPing.onBack(")
+
 print("prepare: done")

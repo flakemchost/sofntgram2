@@ -83,6 +83,7 @@ public final class SofntKeys {
 
     // ---- Interface (FR-49, FR-50)
     public static final String PING_INDICATOR = reg("ping_indicator", false);
+    public static final String PING_POSITIONS_JSON = reg("ping_positions_json", "{}");  // FR-49: window name -> [x, y] as fractions 0..1
     public static final String FAST_UI_MODE = reg("fast_ui_mode", false);
 
     // ---- Privacy and security (FR-51..57); only hashes of codes are ever stored

@@ -2,6 +2,7 @@ package com.sofnt.messenger.ping;
 
 import android.app.Activity;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -11,24 +12,37 @@ import com.sofnt.messenger.SofntKeys;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.LaunchActivity;
 
 /**
  * Ping indicator (FR-49). Reads the round-trip time the network layer already measures for the
  * current account, so it sends nothing and costs nothing. Runs only while the app is on screen.
+ * The place is separate for every window (see SofntPingPositions); holding the indicator for 5 s opens the editor.
  */
 public final class SofntPing {
 
-    private static final long PERIOD_MS = 1500;
+    private static final long TICK_MS = 300;   // place follows the window quickly
+    private static final int PING_EVERY = 5;   // the number is refreshed every 5th tick (1.5 s)
 
     private static Activity host;
     private static SofntPingView view;
+    private static SofntPingEditor editor;
     private static boolean running;
+    private static int ticks;
+
+    private static String placedKey;
+    private static float[] placedFraction;
+    private static boolean dirty = true;
 
     private static final Runnable tick = new Runnable() {
         @Override
         public void run() {
             running = false;
-            update();
+            place();
+            if (++ticks % PING_EVERY == 0) {
+                update();
+            }
             schedule();
         }
     };
@@ -43,6 +57,20 @@ public final class SofntPing {
     public static void onPause() {
         AndroidUtilities.cancelRunOnUIThread(tick);
         running = false;
+        if (editor != null) {
+            closeEditor();
+        }
+    }
+
+    /** Back button / gesture: the editor takes it first. Returns true when it was handled here. */
+    public static boolean onBack(boolean invoked) {
+        if (editor == null) {
+            return false;
+        }
+        if (invoked) {
+            editor.cancel();
+        }
+        return true;
     }
 
     /** Call after the setting changed, or when the screen came back. */
@@ -53,11 +81,16 @@ public final class SofntPing {
         if (!SofntConfig.getBoolean(SofntKeys.PING_INDICATOR)) {
             AndroidUtilities.cancelRunOnUIThread(tick);
             running = false;
+            if (editor != null) {
+                closeEditor();
+            }
             remove();
             return;
         }
+        dirty = true;
         ensureView();
         update();
+        place();
         schedule();
     }
 
@@ -66,30 +99,89 @@ public final class SofntPing {
             return;
         }
         running = true;
-        AndroidUtilities.runOnUIThread(tick, PERIOD_MS);
+        AndroidUtilities.runOnUIThread(tick, TICK_MS);
+    }
+
+    private static ViewGroup decor() {
+        return (ViewGroup) host.getWindow().getDecorView();
     }
 
     private static void ensureView() {
-        final ViewGroup decor = (ViewGroup) host.getWindow().getDecorView();
+        final ViewGroup decor = decor();
         if (view == null || view.getContext() != host) {
             remove();
             view = new SofntPingView(host);
+            view.setOnHold(SofntPing::openEditor);
+            dirty = true;
         }
         if (view.getParent() != decor) {
             if (view.getParent() instanceof ViewGroup) {
                 ((ViewGroup) view.getParent()).removeView(view);
             }
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
-            lp.rightMargin = AndroidUtilities.dp(6);
-            decor.addView(view, lp);
+            decor.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
         }
-        view.bringToFront();
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
-        int top = AndroidUtilities.statusBarHeight;
-        if (lp.topMargin != top) {
-            lp.topMargin = top;
+        if (editor == null && decor.getChildAt(decor.getChildCount() - 1) != view) {
+            view.bringToFront();
+        }
+    }
+
+    private static BaseFragment currentFragment() {
+        try {
+            return LaunchActivity.getLastFragmentIncludeMainTabs();
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** Puts the indicator to the place saved for the window that is on screen now. */
+    private static void place() {
+        if (view == null || host == null) {
+            return;
+        }
+        ensureView();
+        final ViewGroup decor = decor();
+        if (decor.getWidth() <= 0 || decor.getHeight() <= 0) {
+            return;
+        }
+        final String key = SofntPingPositions.key(currentFragment());
+        if (dirty || placedFraction == null || !key.equals(placedKey)) {
+            placedKey = key;
+            placedFraction = SofntPingPositions.get(key);
+            dirty = false;
+        }
+        view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        final int[] px = SofntPingPositions.toPx(placedFraction[0], placedFraction[1], decor.getWidth(), decor.getHeight(), view.getMeasuredWidth(), view.getMeasuredHeight());
+        final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
+        if (lp.leftMargin != px[0] || lp.topMargin != px[1]) {
+            lp.leftMargin = px[0];
+            lp.topMargin = px[1];
             view.setLayoutParams(lp);
         }
+    }
+
+    private static void openEditor() {
+        if (host == null || editor != null) {
+            return;
+        }
+        final BaseFragment fragment = currentFragment();
+        final String key = SofntPingPositions.key(fragment);
+        editor = new SofntPingEditor(host, key, SofntPingPositions.title(host, fragment), saved -> closeEditor());
+        decor().addView(editor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (view != null) {
+            view.setVisibility(View.INVISIBLE);
+        }
+    }
+
+    private static void closeEditor() {
+        if (editor != null && editor.getParent() instanceof ViewGroup) {
+            ((ViewGroup) editor.getParent()).removeView(editor);
+        }
+        editor = null;
+        dirty = true;
+        if (view != null) {
+            view.setVisibility(View.VISIBLE);
+        }
+        place();
     }
 
     private static void remove() {
@@ -103,7 +195,6 @@ public final class SofntPing {
         if (view == null || host == null) {
             return;
         }
-        ensureView();
         final int account = UserConfig.selectedAccount;
         final int connection = ConnectionsManager.getInstance(account).getConnectionState();
         if (connection == ConnectionsManager.ConnectionStateWaitingForNetwork) {
