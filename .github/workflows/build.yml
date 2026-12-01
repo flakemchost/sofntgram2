@@ -23,6 +23,21 @@ jobs:
           path: tg
           submodules: recursive
 
+      # reference sources for porting features (layer 1): AyuGram -> forked from exteraGram -> forked from Telegram
+      - name: AyuGram sources (reference)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: AyuGram/AyuGram4A
+          path: ayugram
+
+      - name: exteraGram sources (reference)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: exteraSquad/exteraGram
+          path: exteragram
+
       - name: free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell "$ANDROID_HOME/system-images"
@@ -59,6 +74,8 @@ jobs:
           SOFNT_APP_ID: ${{ secrets.APP_ID }}
           SOFNT_APP_HASH: ${{ secrets.APP_HASH }}
           SOFNT_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          AYUGRAM_SRC: ${{ github.workspace }}/ayugram
+          EXTERAGRAM_SRC: ${{ github.workspace }}/exteragram
         run: |
           cp -r ../overlay/. .
           python3 ../sofnt/prepare.py

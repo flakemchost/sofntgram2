@@ -13,6 +13,8 @@
     <string name="SofntAutoHideRecents">Hide in recent apps</string>
     <string name="SofntAutoHideAlways">Hide on screen sharing and screenshots</string>
     <string name="SofntAutoHideInfo">The window turns black in the list of recent apps (first switch), and also in screen recording, screen sharing and screenshots (second switch, works all the time). Nothing changes inside Telegram.</string>
+    <string name="SofntPing">Ping indicator</string>
+    <string name="SofntPingInfo">A small colour indicator in the top right corner: bars and the connection delay in ms (green is fast, red is slow). Uses the delay the app already measures, sends nothing.</string>
     <string name="SofntPhoneAsTelegram">same as in Telegram</string>
     <string name="SofntVersion">Version</string>
     <string name="SofntAboutInfo">More settings (history, chat archive, cache) appear here together with their features.</string>

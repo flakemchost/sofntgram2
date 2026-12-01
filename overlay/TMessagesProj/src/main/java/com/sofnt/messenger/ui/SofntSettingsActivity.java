@@ -64,6 +64,8 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
     private int autoHideRecentsRow;
     private int autoHideAlwaysRow;
     private int autoHideInfoRow;
+    private int pingRow;
+    private int pingInfoRow;
     private int hideHeaderRow;
     private int hideRow;
     private int hideAppRow;
@@ -111,6 +113,8 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         autoHideRecentsRow = rowCount++;
         autoHideAlwaysRow = rowCount++;
         autoHideInfoRow = rowCount++;
+        pingRow = rowCount++;
+        pingInfoRow = rowCount++;
         hideHeaderRow = rowCount++;
         hideRow = rowCount++;
         hideAppRow = rowCount++;
@@ -161,6 +165,13 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
             } else if (position == streamerRow) {
                 boolean enabled = !SofntConfig.isStreamerMode();
                 SofntConfig.put(SofntKeys.STREAMER_MODE, enabled);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(enabled);
+                }
+            } else if (position == pingRow) {
+                boolean enabled = !SofntConfig.getBoolean(SofntKeys.PING_INDICATOR);
+                SofntConfig.put(SofntKeys.PING_INDICATOR, enabled);
+                com.sofnt.messenger.ping.SofntPing.refresh();
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(enabled);
                 }
@@ -292,18 +303,18 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow;
+            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == pingRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow;
         }
 
         @Override
         public int getItemViewType(int position) {
             if (position == profileHeaderRow || position == aboutHeaderRow || position == hideHeaderRow || position == autoHideHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == streamerRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideIconRow) {
+            } else if (position == streamerRow || position == pingRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideIconRow) {
                 return TYPE_CHECK;
             } else if (position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == versionRow || position == hideAppRow || position == hidePinRow) {
                 return TYPE_VALUE;
-            } else if (position == streamerInfoRow || position == autoHideInfoRow || position == aboutInfoRow || position == hideInfoRow) {
+            } else if (position == streamerInfoRow || position == autoHideInfoRow || position == pingInfoRow || position == aboutInfoRow || position == hideInfoRow) {
                 return TYPE_INFO;
             }
             return TYPE_SHADOW;
@@ -352,7 +363,9 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                 }
                 case TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
-                    if (position == autoHideRecentsRow) {
+                    if (position == pingRow) {
+                        cell.setTextAndCheck(LocaleController.getString(R.string.SofntPing), SofntConfig.getBoolean(SofntKeys.PING_INDICATOR), false);
+                    } else if (position == autoHideRecentsRow) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntAutoHideRecents), SofntConfig.getBoolean(SofntKeys.AUTOHIDE_RECENTS), false);
                     } else if (position == autoHideAlwaysRow) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntAutoHideAlways), SofntConfig.getBoolean(SofntKeys.AUTOHIDE_ALWAYS), false);
@@ -411,6 +424,8 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                             ? LocaleController.getString(R.string.SofntStreamerModeInfo)
                             : position == autoHideInfoRow
                             ? LocaleController.getString(R.string.SofntAutoHideInfo)
+                            : position == pingInfoRow
+                            ? LocaleController.getString(R.string.SofntPingInfo)
                             : position == hideInfoRow
                             ? LocaleController.getString(R.string.SofntHideModeInfo) + "\n\n" + LocaleController.getString(R.string.SofntHideIconInfo)
                             : LocaleController.getString(R.string.SofntAboutInfo));

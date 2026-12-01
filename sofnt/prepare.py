@@ -560,4 +560,10 @@ patch(LA, "        super.onPause();\n        isResumed = false;\n",
 patch(LA, "        super.onResume();\n        WidgetMedia.onAppPaused(false);\n        isResumed = true;\n",
       "        super.onResume();\n        WidgetMedia.onAppPaused(false);\n        isResumed = true;\n        com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n", "M", skip_if="SofntAutoHide.setPaused(false)")
 
+# ---------------------------------------------------------------- ping indicator (FR-49)
+patch(LA, "com.sofnt.messenger.hide.SofntAutoHide.setPaused(true);\n",
+      "com.sofnt.messenger.hide.SofntAutoHide.setPaused(true);\n        com.sofnt.messenger.ping.SofntPing.onPause();\n", "M", skip_if="SofntPing.onPause()")
+patch(LA, "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n",
+      "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n        com.sofnt.messenger.ping.SofntPing.onResume(this);\n", "M", skip_if="SofntPing.onResume(this)")
+
 print("prepare: done")
