@@ -167,3 +167,7 @@
     <string name="SofntReportDuplicate">Ты уже жаловался на это, жалоба ждёт отправки.</string>
     <string name="SofntReportLimit">Слишком много жалоб за сутки. Попробуй завтра.</string>
     <string name="SofntReportFailed">Не удалось сохранить жалобу</string>
+    <string name="SofntStatusSet">Сделать статусом рядом с именем</string>
+    <string name="SofntStatusClear">Убрать статус</string>
+    <string name="SofntStatusSetDone">Подарок теперь показывается рядом с твоим именем в SoFNTgram</string>
+    <string name="SofntStatusClearDone">Статус убран</string>

@@ -43,6 +43,10 @@ public final class LocalGiftRepository {
         return new File(giftsDir(), id);
     }
 
+    private File statusFile(long userId) {
+        return new File(new File(new File(root, "users"), String.valueOf(userId)), "gift_status.json");
+    }
+
     private File reportsFile(long userId) {
         return new File(new File(new File(root, "users"), String.valueOf(userId)), "reports.json");
     }
@@ -224,6 +228,34 @@ public final class LocalGiftRepository {
     }
 
     // ------------------------------------------------------------------ collections
+
+    /** The gift this user shows next to the name, or null. It is not checked against the collection here, see GiftStatus.resolve. */
+    public GiftStatus.Ref readStatus(long userId) {
+        synchronized (LOCK) {
+            File f = statusFile(userId);
+            if (!f.isFile()) {
+                return null;
+            }
+            try {
+                return GiftStatus.parse(readText(f));
+            } catch (IOException | GiftFormatException e) {
+                return null;
+            }
+        }
+    }
+
+    /** One gift only: this replaces the one that was set before. */
+    public void writeStatus(long userId, GiftStatus.Ref ref) throws IOException {
+        synchronized (LOCK) {
+            writeText(statusFile(userId), GiftStatus.toJson(ref));
+        }
+    }
+
+    public void clearStatus(long userId) {
+        synchronized (LOCK) {
+            statusFile(userId).delete();
+        }
+    }
 
     /** The reports a user has made (they wait here for the server). */
     public List<GiftReports.Report> readReports(long userId) {

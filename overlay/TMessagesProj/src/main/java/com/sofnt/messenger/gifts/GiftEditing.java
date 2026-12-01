@@ -80,6 +80,7 @@ public final class GiftEditing {
         int changed = 0;
         for (long user : repo.listCollectionUsers()) {
             List<GiftInstance> list = repo.readCollection(user);
+            GiftStatus.Ref status = repo.readStatus(user);
             boolean touched = false;
             for (int i = 0; i < list.size(); i++) {
                 GiftInstance inst = list.get(i);
@@ -91,6 +92,10 @@ public final class GiftEditing {
                     list.set(i, moved);
                     touched = true;
                     changed++;
+                    if (status != null && status.matches(inst)) {
+                        status = new GiftStatus.Ref(giftId, moved.number); // the gift shown next to the name keeps pointing at its copy
+                        repo.writeStatus(user, status);
+                    }
                 }
             }
             if (touched) {

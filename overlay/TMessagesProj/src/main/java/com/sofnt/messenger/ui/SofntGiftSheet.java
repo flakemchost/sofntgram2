@@ -23,6 +23,7 @@ import com.sofnt.messenger.gifts.GiftRarity;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
 import com.sofnt.messenger.gifts.NumberTable;
 import com.sofnt.messenger.gifts.SkinInfo;
+import com.sofnt.messenger.gifts.app.SofntGiftStatus;
 import com.sofnt.messenger.gifts.app.SofntGifts;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -317,6 +318,15 @@ public final class SofntGiftSheet {
         List<Runnable> actions = new ArrayList<>();
         labels.add(s(R.string.SofntSheetCopyLink));
         actions.add(() -> copyLink(context, GiftLink.sofntUrl(g.id, inst.number)));
+        final int account = f.getCurrentAccount();
+        final long me = UserConfig.getInstance(account).getClientUserId();
+        if (SofntGiftStatus.is(me, inst)) {
+            labels.add(s(R.string.SofntStatusClear));
+            actions.add(() -> SofntGiftStatus.clear(account, me, () -> Toast.makeText(context, s(R.string.SofntStatusClearDone), Toast.LENGTH_SHORT).show()));
+        } else {
+            labels.add(s(R.string.SofntStatusSet));
+            actions.add(() -> SofntGiftStatus.set(account, me, inst, () -> Toast.makeText(context, s(R.string.SofntStatusSetDone), Toast.LENGTH_SHORT).show()));
+        }
         labels.add(s(R.string.SofntGiftRemoveFromCollection));
         actions.add(() -> {
             sheet.dismiss();

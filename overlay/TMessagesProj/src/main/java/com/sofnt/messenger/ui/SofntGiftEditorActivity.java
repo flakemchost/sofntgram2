@@ -22,6 +22,7 @@ import com.sofnt.messenger.gifts.GiftLimits;
 import com.sofnt.messenger.gifts.GiftNumbering;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
 import com.sofnt.messenger.gifts.NumberTable;
+import com.sofnt.messenger.gifts.app.SofntGiftStatus;
 import com.sofnt.messenger.gifts.app.SofntGifts;
 import com.sofnt.messenger.gifts.app.SofntProfileGifts;
 
@@ -258,6 +259,7 @@ public class SofntGiftEditorActivity extends SofntListActivity {
                 progress.dismiss();
                 if (errors.isEmpty()) {
                     SofntProfileGifts.invalidate(own); // names and pictures of the copies changed
+                    SofntGiftStatus.refreshUi(currentAccount);
                     Toast.makeText(context, str(R.string.SofntEditorSaved), Toast.LENGTH_LONG).show();
                     state.dirty = false;
                     finishFragment();

@@ -93,6 +93,7 @@ public final class SofntProfileGifts {
     public static void invalidate(long userId) {
         INSTANCES.remove(userId);
         CARDS.remove(userId);
+        SofntGiftStatus.invalidate(userId);
         GENERATION.put(userId, generation(userId) + 1);
     }
 

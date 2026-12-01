@@ -10,6 +10,7 @@ import com.sofnt.messenger.gifts.Gift;
 import com.sofnt.messenger.gifts.GiftInstance;
 import com.sofnt.messenger.gifts.GiftLink;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
+import com.sofnt.messenger.gifts.app.SofntGiftStatus;
 import com.sofnt.messenger.gifts.app.SofntGifts;
 import com.sofnt.messenger.gifts.app.SofntProfileGifts;
 
@@ -144,6 +145,7 @@ public final class SofntGiftDialogs {
                 final int message = result;
                 AndroidUtilities.runOnUIThread(() -> {
                     SofntProfileGifts.invalidate(own);
+                    SofntGiftStatus.refreshUi(f.getCurrentAccount()); // the removed copy may have been the status
                     toast(f, message);
                     if (onChanged != null) {
                         onChanged.run();

@@ -516,4 +516,37 @@ patch(J + "ui/ProfileActivity.java",
       "userInfo != null && userInfo.stargifts_count > 0",
       "userInfo != null && (userInfo.stargifts_count > 0 || " + SPG + ".has(userInfo.id))", "M", count=2, skip_if=SPG + ".has(userInfo.id))")
 
+# ---------------------------------------------------------------- gift status next to the name
+SGS = "com.sofnt.messenger.gifts.app.SofntGiftStatus"
+PA2 = J + "ui/ProfileActivity.java"
+# profile header: the gift replaces the status icon, a tap opens it
+patch(PA2,
+      "                if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {\n",
+      "                final Drawable sofntStatus = " + SGS + ".drawable(user.id);\n"
+      "                if (sofntStatus != null) {\n"
+      "                    rightIconIsStatus = true;\n"
+      "                    nameTextView.setRightDrawable(sofntStatus);\n"
+      "                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.SofntGifts);\n"
+      "                    nameTextView.setRightDrawableOnClick(v -> {\n"
+      "                        com.sofnt.messenger.gifts.GiftInstance sofntGift = " + SGS + ".get(user.id);\n"
+      "                        if (sofntGift != null) {\n"
+      "                            com.sofnt.messenger.ui.SofntGiftSheet.showInstance(ProfileActivity.this, sofntGift, null);\n"
+      "                        }\n"
+      "                    });\n"
+      "                }\n"
+      "                if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {\n", "M", skip_if="sofntStatus")
+# Telegram's own tap handlers must not take the click away from the gift
+patch(PA2, "                if (user.self && getMessagesController().isPremiumUser(user)) {\n",
+      "                if (user.self && getMessagesController().isPremiumUser(user) && !" + SGS + ".has(user.id)) {\n", "M", skip_if=SGS + ".has(user.id)) {")
+patch(PA2, "                if (!user.self && getMessagesController().isPremiumUser(user)) {\n",
+      "                if (!user.self && getMessagesController().isPremiumUser(user) && !" + SGS + ".has(user.id)) {\n", "M", skip_if="!user.self && getMessagesController().isPremiumUser(user) && !")
+# header of Settings
+patch(J + "ui/SettingsActivity.java",
+      "            textView.setRightDrawable(!emojiStatusDrawable.isEmpty() ? emojiStatusDrawable : null);\n",
+      "            textView.setRightDrawable(!emojiStatusDrawable.isEmpty() ? emojiStatusDrawable : null);\n"
+      "            final android.graphics.drawable.Drawable sofntStatus = " + SGS + ".drawable(user == null ? 0 : user.id);\n"
+      "            if (sofntStatus != null) {\n"
+      "                textView.setRightDrawable(sofntStatus);\n"
+      "            }\n", "M", skip_if="sofntStatus")
+
 print("prepare: done")
