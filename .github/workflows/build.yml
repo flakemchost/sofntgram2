@@ -144,15 +144,7 @@ jobs:
         run: |
           chmod +x gradlew
           # the task name carries the flavors: Arm64 = arm64-v8a only (exteraGram picks the ABI from the requested task)
-          # dependency downloads can still fail on a network hiccup / 429: retry, the Gradle cache keeps what was fetched
-          for attempt in 1 2 3; do
-            if ./gradlew ":TMessagesProj:assemble${FLAVOR}Arm64Debug" --no-daemon --stacktrace; then
-              exit 0
-            fi
-            echo "::warning::gradle attempt $attempt failed"
-            sleep $((attempt * 45))
-          done
-          exit 1
+          ./gradlew ":TMessagesProj:assemble${FLAVOR}Arm64Debug" --no-daemon --stacktrace
 
       - name: memory and disk after build
         if: always()

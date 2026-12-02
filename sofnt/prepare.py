@@ -418,13 +418,17 @@ default_new = ('AppIcon.of("default", "com.exteragram.messenger.DefaultIcon", "a
                'R.drawable.sofnt_mono_light_bg, false, R.mipmap.sofnt_mono_light_fg, 0),\n')
 patch(GAI, default_old, default_new, "sofnt_mono_light")
 
-# The default alias and the <application> of exteraGram carry no android:icon for the flavors we build (Arm64 + debug):
-# the icon only comes from config/release or config/debug manifests, which belong to other flavors. Set our icon explicitly.
-MF_MAIN = "TMessagesProj/src/main/AndroidManifest.xml"
-mm = read(MF_MAIN)
-if 'android:name=".ApplicationLoader"\n        android:label="@string/exteraAppName"\n' in mm and 'android:icon="@mipmap/ic_launcher"\n        android:roundIcon' not in mm:
-    write(MF_MAIN, mm.replace('android:name=".ApplicationLoader"\n        android:label="@string/exteraAppName"\n',
-          'android:name=".ApplicationLoader"\n        android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"\n        android:label="@string/exteraAppName"\n', 1))
+# The debug build type takes <application android:icon> from config/debug/AndroidManifest.xml, which points at exteraGram's
+# own beta icon (ic_launcher_beta). Point it at our launcher icon instead. Do NOT also set the icon in src/main:
+# the manifest merger fails on two different values for the same attribute.
+MF_DBG = "TMessagesProj/config/debug/AndroidManifest.xml"
+md = read(MF_DBG)
+md2 = (md.replace('android:icon="@mipmap/ic_launcher_beta"', 'android:icon="@mipmap/ic_launcher"')
+         .replace('android:roundIcon="@mipmap/ic_launcher_beta"', 'android:roundIcon="@mipmap/ic_launcher_round"'))
+if md2 == md and 'ic_launcher_beta' in md:
+    raise SystemExit("prepare: could not patch the debug manifest icon")
+write(MF_DBG, md2)
+# the default launcher alias gets the same icon explicitly
 MF_ICONS = "TMessagesProj/src/main/AndroidManifest-appicons.xml"
 mi = read(MF_ICONS)
 default_alias_old = ('android:name="com.exteragram.messenger.DefaultIcon"\n            android:enabled="true"\n            android:exported="true"\n')
