@@ -15,7 +15,11 @@ Layout of exteraGram that matters here (it differs from the official tree):
 """
 import json, os, re, shutil, subprocess, sys, uuid
 
-PACKAGE = "com.sofnt.messenger"
+# Application id of the test build. It stays ".beta" until the very end of development; then it becomes "com.sofnt.messenger".
+# (Changing it makes Android treat the APK as a different app: no update over the installed one, data is not shared.)
+PACKAGE = "com.sofnt.messenger.beta"
+# ids that need a Firebase client entry: the current one and the final one
+FIREBASE_PACKAGES = ("com.sofnt.messenger.beta", "com.sofnt.messenger")
 APP_NAME = "SoFntGram"
 KEY_ALIAS = "sofnt"
 
@@ -89,8 +93,7 @@ gs = "TMessagesProj/google-services.json"
 data = json.load(open(gs, encoding="utf-8"))
 have = {c["client_info"]["android_client_info"]["package_name"] for c in data["client"]}
 template = data["client"][0]
-for suffix in ("", ".beta"):
-    name = PACKAGE + suffix
+for name in FIREBASE_PACKAGES:
     if name not in have:
         c = json.loads(json.dumps(template))
         c["client_info"]["android_client_info"]["package_name"] = name
@@ -414,6 +417,19 @@ default_new = ('AppIcon.of("default", "com.exteragram.messenger.DefaultIcon", "a
                '            AppIcon.of("sofnt_mono_light", "com.exteragram.messenger.SofntMonoLightIcon", "always", R.string.SofntIconMonoLight, null, 0, null, 0, "exteraGram", null, '
                'R.drawable.sofnt_mono_light_bg, false, R.mipmap.sofnt_mono_light_fg, 0),\n')
 patch(GAI, default_old, default_new, "sofnt_mono_light")
+
+# The default alias and the <application> of exteraGram carry no android:icon for the flavors we build (Arm64 + debug):
+# the icon only comes from config/release or config/debug manifests, which belong to other flavors. Set our icon explicitly.
+MF_MAIN = "TMessagesProj/src/main/AndroidManifest.xml"
+mm = read(MF_MAIN)
+if 'android:name=".ApplicationLoader"\n        android:label="@string/exteraAppName"\n' in mm and 'android:icon="@mipmap/ic_launcher"\n        android:roundIcon' not in mm:
+    write(MF_MAIN, mm.replace('android:name=".ApplicationLoader"\n        android:label="@string/exteraAppName"\n',
+          'android:name=".ApplicationLoader"\n        android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"\n        android:label="@string/exteraAppName"\n', 1))
+MF_ICONS = "TMessagesProj/src/main/AndroidManifest-appicons.xml"
+mi = read(MF_ICONS)
+default_alias_old = ('android:name="com.exteragram.messenger.DefaultIcon"\n            android:enabled="true"\n            android:exported="true"\n')
+if default_alias_old in mi and 'DefaultIcon"\n            android:enabled="true"\n            android:exported="true"\n            android:icon' not in mi:
+    write(MF_ICONS, mi.replace(default_alias_old, default_alias_old + '            android:icon="@mipmap/ic_launcher"\n            android:roundIcon="@mipmap/ic_launcher_round"\n', 1))
 
 MFI = "TMessagesProj/src/main/AndroidManifest-appicons.xml"
 alias = ('        <activity-alias\n            android:name="com.exteragram.messenger.%s"\n            android:enabled="false"\n            android:exported="true"\n'

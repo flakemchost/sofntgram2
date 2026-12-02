@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       flavor:
-        description: "exteraGram flavor: Lite (no plugin runtime) or Full (Python plugins, not verified for SoFntGram yet)"
+        description: "exteraGram flavor: Full (plugin runtime) or Lite (no plugin runtime)"
         type: choice
-        options: [Lite, Full]
-        default: Lite
+        options: [Full, Lite]
+        default: Full
   push:
 
 env:
@@ -16,7 +16,7 @@ env:
   # and fix sofnt/prepare.py if it reports an anchor that no longer matches.
   EXTERAGRAM_COMMIT: b4d852f48f2734a0bee1a74a0939be621612262a
   # appType (Lite/Full) + minApi (Arm64 builds arm64-v8a only) + buildType
-  FLAVOR: ${{ inputs.flavor || 'Lite' }}
+  FLAVOR: ${{ inputs.flavor || 'Full' }}
 
 jobs:
   apk:
