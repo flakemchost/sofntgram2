@@ -450,6 +450,15 @@ for dirpath, _, files in os.walk(RA):
                 if other != f and os.path.splitext(other)[0] == stem:
                     os.remove(os.path.join(dirpath, other))
 
+# leftovers of the old layout (the launcher icons used to live in res/mipmap-*; unzip over an old checkout keeps them): duplicate resources otherwise
+RM = "TMessagesProj/src/main/res"
+if os.path.isdir(RM):
+    for d in os.listdir(RM):
+        if d.startswith("mipmap-"):
+            for f in os.listdir(os.path.join(RM, d)):
+                if os.path.splitext(f)[0] in ("ic_launcher", "ic_launcher_round"):
+                    os.remove(os.path.join(RM, d, f))
+
 # exteraGram checks its own releases channel: a SoFntGram build must not offer exteraGram's APK as its update
 UU = "TMessagesProj/src/main/java/com/exteragram/messenger/updater/UpdaterUtils.java"
 patch(UU, "    public static void getAppUpdate(Utilities.Callback2<TLRPC.TL_help_appUpdate, TLRPC.TL_error> callback) {\n",
