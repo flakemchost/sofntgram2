@@ -118,6 +118,11 @@ jobs:
             buildscript.repositories {
               maven { url = mirror }
             }
+            // project dependencies too (exteraGram declares its repositories per project, in this order: Tools/maven, mavenCentral, google).
+            // The mirror goes first; whatever it does not have (hook-core etc. live in Tools/maven) falls through to the next repository.
+            repositories {
+              maven { url = mirror }
+            }
           }
           GRADLE
 
