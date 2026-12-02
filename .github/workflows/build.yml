@@ -134,6 +134,7 @@ jobs:
                     includeGroup 'com.linkedin.dexmaker'
                     includeGroup 'org.mvel'
                     includeGroup 'com.bytedance.android'
+                    includeGroup 'com.jakewharton.android.repackaged'
                   }
                 }
               }
