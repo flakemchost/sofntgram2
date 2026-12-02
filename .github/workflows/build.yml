@@ -116,6 +116,10 @@ jobs:
           }
           allprojects {
             buildscript.repositories {
+              maven {
+                url = new File(System.getenv('GITHUB_WORKSPACE'), 'eg/Tools/maven')
+                content { includeGroupByRegex 'com[.]chaquo[.].*' }
+              }
               maven { url = mirror }
             }
             // Only :TMessagesProj, and only for the Full-only libraries that the runner failed to download from Maven Central.
