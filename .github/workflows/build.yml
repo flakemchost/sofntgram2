@@ -1,10 +1,22 @@
 name: build
 
-on: [workflow_dispatch, push]
+on:
+  workflow_dispatch:
+    inputs:
+      flavor:
+        description: "exteraGram flavor: Lite (no plugin runtime) or Full (Python plugins, not verified for SoFntGram yet)"
+        type: choice
+        options: [Lite, Full]
+        default: Lite
+  push:
 
 env:
-  # official Telegram-Android 13.2.2; change this line to move to another version
-  TELEGRAM_COMMIT: 21f7d109da6ab3506c9e9577f98c6a38771ab335
+  # exteraGram (exteraSquad/exteraGram, branch main) pinned to one commit, so every build is reproducible.
+  # Its submodules are pinned by that commit too. To move to a newer exteraGram: change this SHA, run the build,
+  # and fix sofnt/prepare.py if it reports an anchor that no longer matches.
+  EXTERAGRAM_COMMIT: b4d852f48f2734a0bee1a74a0939be621612262a
+  # appType (Lite/Full) + minApi (Arm64 builds arm64-v8a only) + buildType
+  FLAVOR: ${{ inputs.flavor || 'Lite' }}
 
 jobs:
   apk:
@@ -15,28 +27,21 @@ jobs:
       - name: SoFntGram sources
         uses: actions/checkout@v4
 
-      - name: official Telegram sources (with submodules)
+      - name: exteraGram sources (with submodules)
         uses: actions/checkout@v4
         with:
-          repository: DrKLO/Telegram
-          ref: ${{ env.TELEGRAM_COMMIT }}
-          path: tg
+          repository: exteraSquad/exteraGram
+          ref: ${{ env.EXTERAGRAM_COMMIT }}
+          path: eg
           submodules: recursive
 
-      # reference sources for porting features (layer 1): AyuGram -> forked from exteraGram -> forked from Telegram
+      # reference sources for porting features (layer 1): AyuGram. exteraGram itself is the build base now.
       - name: AyuGram sources (reference)
         uses: actions/checkout@v4
         continue-on-error: true
         with:
           repository: AyuGram/AyuGram4A
           path: ayugram
-
-      - name: exteraGram sources (reference)
-        uses: actions/checkout@v4
-        continue-on-error: true
-        with:
-          repository: exteraSquad/exteraGram
-          path: exteragram
 
       - name: free disk space
         run: |
@@ -49,15 +54,31 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-          cache-dependency-path: "tg/**/*.gradle*"
+          cache-dependency-path: "eg/**/*.gradle*"
+
+      # exteraGram's Gradle build asks for a Python (Chaquopy, used by the Full flavor); the Lite build does not run it
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
       - name: gift core tests
         run: |
           git clone --depth 1 https://github.com/stleary/JSON-java "$RUNNER_TEMP/json-java"
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_gifts.sh
 
-      - name: accept licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Android SDK (versions that exteraGram needs)
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          # exteraGram: compileSdk 37, build-tools 36.0.0, NDK 29.0.14206865, CMake 4.x.
+          # Whatever is missing here, the Android Gradle plugin downloads itself (the licenses are accepted above).
+          "$SDKM" "ndk;29.0.14206865" "build-tools;36.0.0" || true
+          LIST="$("$SDKM" --list 2>/dev/null || true)"
+          PLATFORM="$(echo "$LIST" | grep -o 'platforms;android-37[^ ]*' | sort -V | tail -1 || true)"
+          CMAKE="$(echo "$LIST" | grep -o 'cmake;4\.[0-9.]*' | sort -V | tail -1 || true)"
+          echo "platform: $PLATFORM, cmake: $CMAKE"
+          [ -n "$PLATFORM" ] && "$SDKM" "$PLATFORM" || true
+          [ -n "$CMAKE" ] && "$SDKM" "$CMAKE" || true
 
       - name: signing key
         env:
@@ -69,22 +90,24 @@ jobs:
           fi
 
       - name: apply SoFntGram
-        working-directory: tg
+        working-directory: eg
         env:
           SOFNT_APP_ID: ${{ secrets.APP_ID }}
           SOFNT_APP_HASH: ${{ secrets.APP_HASH }}
           SOFNT_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-          AYUGRAM_SRC: ${{ github.workspace }}/ayugram
-          EXTERAGRAM_SRC: ${{ github.workspace }}/exteragram
+          BUILD_PYTHON: python3.11
         run: |
           cp -r ../overlay/. .
           python3 ../sofnt/prepare.py
 
       - name: build
-        working-directory: tg
+        working-directory: eg
+        env:
+          BUILD_PYTHON: python3.11
         run: |
           chmod +x gradlew
-          ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon
+          # the task name carries the flavors: Arm64 = arm64-v8a only (exteraGram picks the ABI from the requested task)
+          ./gradlew ":TMessagesProj:assemble${FLAVOR}Arm64Debug" --no-daemon --stacktrace
 
       - name: memory and disk after build
         if: always()
@@ -95,4 +118,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: sofnt-apk
-          path: tg/TMessagesProj_App/build/outputs/apk/**/*.apk
+          path: eg/TMessagesProj/build/outputs/apk/**/*.apk

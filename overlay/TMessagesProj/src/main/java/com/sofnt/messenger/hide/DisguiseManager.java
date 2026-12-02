@@ -20,6 +20,9 @@ import androidx.core.app.NotificationManagerCompat;
 import com.sofnt.messenger.SofntConfig;
 import com.sofnt.messenger.SofntKeys;
 
+import com.exteragram.messenger.appicons.AppIcon;
+import com.exteragram.messenger.appicons.AppIconController;
+
 import org.telegram.messenger.ApplicationLoader;
 
 import java.util.ArrayList;
@@ -51,7 +54,6 @@ public final class DisguiseManager {
             "tw.nekomimi", "nekox", "org.aka", "uz.unnarsx", "com.imessenger", "org.forkclient", "xyz.nextalone", "me.ayu", "com.tgx", "org.plusmessenger"
     };
     private static final String[] FORK_LABEL_PARTS = {"telegram", "nekogram", "exteragram", "ayugram", "owlgram", "nicegram", "sofntgram", "plus messenger", "turrit", "imessenger"};
-    private static final String[] LAUNCHER_ALIASES = {"DefaultIcon", "SofntMonoIcon", "SofntMonoLightIcon", "VintageIcon", "AquaIcon", "PremiumIcon", "TurboIcon", "NoxIcon"};
 
     private DisguiseManager() {}
 
@@ -283,11 +285,13 @@ public final class DisguiseManager {
     /** Hides or shows the real launcher icon. Hide only after the disguise shortcut is on the home screen. */
     public static void setLauncherIconVisible(Context context, boolean visible) {
         PackageManager pm = context.getPackageManager();
-        for (String alias : LAUNCHER_ALIASES) {
-            ComponentName name = new ComponentName(context.getPackageName(), "org.telegram.messenger." + alias);
-            boolean wanted = visible && alias.equals("DefaultIcon");
+        // exteraGram keeps every launcher icon as an activity-alias described by AppIconController: all of them go off to hide
+        // the icon, and the one the user had chosen (the default when unknown) comes back
+        final AppIcon back = visible ? AppIconController.getSelectedIcon() : null;
+        for (AppIcon icon : AppIconController.getAllIcons()) {
+            boolean wanted = visible && icon == back;
             try {
-                pm.setComponentEnabledSetting(name, wanted ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                pm.setComponentEnabledSetting(icon.getComponentName(context), wanted ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
             } catch (Throwable ignore) {
                 // an alias that does not exist in this build
             }

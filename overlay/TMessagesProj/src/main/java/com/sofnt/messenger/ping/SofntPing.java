@@ -34,6 +34,8 @@ public final class SofntPing {
     private static String placedKey;
     private static float[] placedFraction;
     private static boolean dirty = true;
+    private static boolean animateNext;        // the next change of place is shown with the move animation
+    private static boolean placed;             // the indicator already has a place on screen
 
     private static final Runnable tick = new Runnable() {
         @Override
@@ -113,6 +115,7 @@ public final class SofntPing {
             view = new SofntPingView(host);
             view.setOnHold(SofntPing::openEditor);
             dirty = true;
+            placed = false;
         }
         if (view.getParent() != decor) {
             if (view.getParent() instanceof ViewGroup) {
@@ -145,17 +148,36 @@ public final class SofntPing {
         }
         final String key = SofntPingPositions.key(currentFragment());
         if (dirty || placedFraction == null || !key.equals(placedKey)) {
+            if (placedKey != null && !key.equals(placedKey)) {
+                animateNext = true; // another window: the indicator travels to its place there
+            }
             placedKey = key;
             placedFraction = SofntPingPositions.get(key);
             dirty = false;
         }
         view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         final int[] px = SofntPingPositions.toPx(placedFraction[0], placedFraction[1], decor.getWidth(), decor.getHeight(), view.getMeasuredWidth(), view.getMeasuredHeight());
-        final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
-        if (lp.leftMargin != px[0] || lp.topMargin != px[1]) {
-            lp.leftMargin = px[0];
-            lp.topMargin = px[1];
-            view.setLayoutParams(lp);
+        // the view is laid out at 0,0 and placed by its translation, so the move can be animated
+        if (!placed) {
+            placed = true;
+            animateNext = false;
+            view.cancelMotion();
+            view.setTranslationX(px[0]);
+            view.setTranslationY(px[1]);
+        } else if (animateNext) {
+            animateNext = false;
+            SofntPingMotion.move(view, px[0], px[1], SofntConfig.getInt(SofntKeys.PING_ANIM), SofntConfig.getInt(SofntKeys.PING_ANIM_MS));
+        } else if (view.motion == null && (view.getTranslationX() != px[0] || view.getTranslationY() != px[1])) {
+            // the window was resized or turned: no animation
+            view.setTranslationX(px[0]);
+            view.setTranslationY(px[1]);
+        }
+    }
+
+    /** The look (opacity, background) changed in the settings. */
+    public static void restyle() {
+        if (view != null) {
+            view.applyStyle(false);
         }
     }
 
@@ -165,7 +187,7 @@ public final class SofntPing {
         }
         final BaseFragment fragment = currentFragment();
         final String key = SofntPingPositions.key(fragment);
-        editor = new SofntPingEditor(host, key, SofntPingPositions.title(host, fragment), saved -> closeEditor());
+        editor = new SofntPingEditor(host, key, SofntPingPositions.title(host, fragment), saved -> closeEditor(saved));
         decor().addView(editor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (view != null) {
             view.setVisibility(View.INVISIBLE);
@@ -173,11 +195,16 @@ public final class SofntPing {
     }
 
     private static void closeEditor() {
+        closeEditor(false);
+    }
+
+    private static void closeEditor(boolean saved) {
         if (editor != null && editor.getParent() instanceof ViewGroup) {
             ((ViewGroup) editor.getParent()).removeView(editor);
         }
         editor = null;
         dirty = true;
+        animateNext = saved; // a new saved place: the indicator moves there with the chosen animation
         if (view != null) {
             view.setVisibility(View.VISIBLE);
         }

@@ -65,6 +65,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
     private int autoHideAlwaysRow;
     private int autoHideInfoRow;
     private int pingRow;
+    private int pingSettingsRow;
     private int pingInfoRow;
     private int hideHeaderRow;
     private int hideRow;
@@ -114,6 +115,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         autoHideAlwaysRow = rowCount++;
         autoHideInfoRow = rowCount++;
         pingRow = rowCount++;
+        pingSettingsRow = rowCount++;
         pingInfoRow = rowCount++;
         hideHeaderRow = rowCount++;
         hideRow = rowCount++;
@@ -175,6 +177,8 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(enabled);
                 }
+            } else if (position == pingSettingsRow) {
+                presentFragment(new SofntPingSettingsActivity());
             } else if (position == autoHideRecentsRow || position == autoHideAlwaysRow) {
                 String key = position == autoHideRecentsRow ? SofntKeys.AUTOHIDE_RECENTS : SofntKeys.AUTOHIDE_ALWAYS;
                 boolean enabled = !SofntConfig.getBoolean(key);
@@ -303,7 +307,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == pingRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow;
+            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == pingRow || position == pingSettingsRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow;
         }
 
         @Override
@@ -312,7 +316,7 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                 return TYPE_HEADER;
             } else if (position == streamerRow || position == pingRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideIconRow) {
                 return TYPE_CHECK;
-            } else if (position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == versionRow || position == hideAppRow || position == hidePinRow) {
+            } else if (position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == pingSettingsRow || position == versionRow || position == hideAppRow || position == hidePinRow) {
                 return TYPE_VALUE;
             } else if (position == streamerInfoRow || position == autoHideInfoRow || position == pingInfoRow || position == aboutInfoRow || position == hideInfoRow) {
                 return TYPE_INFO;
@@ -401,6 +405,8 @@ public class SofntSettingsActivity extends BaseFragment implements NotificationC
                         cell.setTextAndValue(LocaleController.getString(R.string.SofntHideApp), label.isEmpty() ? LocaleController.getString(R.string.SofntHideNotChosen) : label, false);
                     } else if (position == hidePinRow) {
                         cell.setTextAndValue(LocaleController.getString(R.string.SofntHidePin), "", false);
+                    } else if (position == pingSettingsRow) {
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntPingSettings), LocaleController.getString(R.string.SofntPingSettingsValue), false);
                     } else if (position == usernamesRow) {
                         ProfileData data = ProfileDataStore.getOwn(ownId());
                         StringBuilder names = new StringBuilder();

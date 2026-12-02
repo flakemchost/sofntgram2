@@ -84,6 +84,12 @@ public final class SofntKeys {
     // ---- Interface (FR-49, FR-50)
     public static final String PING_INDICATOR = reg("ping_indicator", false);
     public static final String PING_POSITIONS_JSON = reg("ping_positions_json", "{}");  // FR-49: window name -> [x, y] as fractions 0..1
+    public static final String PING_ANIM = reg("ping_anim", 0);                         // FR-49: 0 slide, 1 bubble, 2 glitch, 3 fade, 4 drop, 5 none (SofntPingMotion)
+    public static final String PING_ANIM_MS = reg("ping_anim_ms", 500);                 // length of the move animation, 100..2000
+    public static final String PING_ALPHA = reg("ping_alpha", 70);                      // opacity of the whole indicator, percent 10..100
+    public static final String PING_BG_ALPHA = reg("ping_bg_alpha", 35);                // opacity of the background, percent 0..100 (0 = no background)
+    public static final String PING_BG_COLOR = reg("ping_bg_color", 0x000000);          // background color, RGB
+    public static final String PING_BG_SHAPE = reg("ping_bg_shape", 50);                // corner rounding of the background: 0 rectangle, 50 half, 100 full round
     public static final String FAST_UI_MODE = reg("fast_ui_mode", false);
 
     // ---- Privacy and security (FR-51..57); only hashes of codes are ever stored

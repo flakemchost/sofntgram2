@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """
-SoFntGram: turns an official Telegram-Android tree into the SoFntGram build base.
+SoFntGram: turns an exteraGram source tree (exteraSquad/exteraGram, itself a fork of Telegram-Android) into the SoFntGram build base.
 Safe to run many times (every step checks whether it is already done).
-Run it from the root of the official tree: python3 ../sofnt/prepare.py
+Run it from the root of the exteraGram tree (the one that contains settings.gradle): python3 ../sofnt/prepare.py
 
-Secrets are taken from the environment: SOFNT_APP_ID, SOFNT_APP_HASH (api_id / api_hash from my.telegram.org).
+Secrets are taken from the environment: SOFNT_APP_ID, SOFNT_APP_HASH (api_id / api_hash from my.telegram.org),
+SOFNT_KEYSTORE_FILE + SOFNT_KEYSTORE_PASSWORD (own signing key, alias "sofnt").
+
+Layout of exteraGram that matters here (it differs from the official tree):
+  - one application module, TMessagesProj (no TMessagesProj_App); flavors appType (lite/full) x minApi (arm64, afat, ...)
+  - api_id/api_hash, signing and the maps key come from the file API_KEYS in the root (read by TMessagesProj/build.gradle)
+  - launcher icons are activity-aliases generated from TMessagesProj/appicons (see com.exteragram.messenger.appicons)
+
 """
-import json, os, re, shutil, sys
+import json, os, re, shutil, subprocess, sys, uuid
 
 PACKAGE = "com.sofnt.messenger"
 APP_NAME = "SoFntGram"
@@ -42,37 +49,47 @@ for folder, snippet in (("values", "strings_en.xml"), ("values-ru", "strings_ru.
         i = text.rindex("</resources>")
         write(target, text[:i] + "    <!-- SoFntGram -->\n" + add + text[i:])
 
-# 1. application id and signing key (our own key replaces Telegram's public test key)
+# 1. application id
 sub_once("gradle.properties", r"^APP_PACKAGE=.*$", "APP_PACKAGE=" + PACKAGE, re.M)
-ks_file, ks_pass = os.environ.get("SOFNT_KEYSTORE_FILE"), os.environ.get("SOFNT_KEYSTORE_PASSWORD")
-if ks_file and ks_pass and os.path.exists(ks_file):
-    shutil.copyfile(ks_file, "TMessagesProj/config/release.keystore")
-    sub_once("gradle.properties", r"^RELEASE_KEY_ALIAS=.*$", "RELEASE_KEY_ALIAS=" + KEY_ALIAS, re.M)
-    sub_once("gradle.properties", r"^RELEASE_KEY_PASSWORD=.*$", "RELEASE_KEY_PASSWORD=" + ks_pass, re.M)
-    sub_once("gradle.properties", r"^RELEASE_STORE_PASSWORD=.*$", "RELEASE_STORE_PASSWORD=" + ks_pass, re.M)
-else:
-    print("prepare: no SOFNT_KEYSTORE_FILE / SOFNT_KEYSTORE_PASSWORD, the APK will be signed with Telegram's public test key")
 
-# 2. api_id / api_hash of our own app
-build_vars = "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+# 2. API_KEYS: exteraGram reads api_id, api_hash, the maps key and the signing data from this file (it is git-ignored upstream).
+#    Without SOFNT_APP_ID / SOFNT_APP_HASH the public keys of Telegram-Android are used: enough for a quick look, not for real use.
 app_id, app_hash = os.environ.get("SOFNT_APP_ID"), os.environ.get("SOFNT_APP_HASH")
 if app_id and app_hash:
-    sub_once(build_vars, r"public static int APP_ID = \d+;", "public static int APP_ID = %d;" % int(app_id))
-    sub_once(build_vars, r'public static String APP_HASH = "[0-9a-fA-F]*";', 'public static String APP_HASH = "%s";' % app_hash.strip().strip('"'))
+    app_id, app_hash = str(int(app_id)), app_hash.strip().strip('"')
 else:
-    print("prepare: SOFNT_APP_ID / SOFNT_APP_HASH not set, Telegram's test keys stay (fine for a quick look, not for real use)")
+    print("prepare: SOFNT_APP_ID / SOFNT_APP_HASH not set, the public test keys of Telegram-Android are used (fine for a quick look, not for real use)")
+    app_id, app_hash = "4", "014b35b6184100b085b0d0572f9b5103"
 
-# 3. application name
+# 3. signing: TMessagesProj/build.gradle signs debug and release with config/exteraGram.jks
+ks_target = "TMessagesProj/config/exteraGram.jks"
+ks_file, ks_pass = os.environ.get("SOFNT_KEYSTORE_FILE"), os.environ.get("SOFNT_KEYSTORE_PASSWORD")
+if ks_file and ks_pass and os.path.exists(ks_file):
+    shutil.copyfile(ks_file, ks_target)
+else:
+    ks_pass = "sofnt-" + uuid.uuid4().hex[:16]
+    if os.path.exists(ks_target):
+        os.remove(ks_target)
+    subprocess.check_call(["keytool", "-genkeypair", "-keystore", ks_target, "-storetype", "PKCS12", "-alias", KEY_ALIAS,
+                           "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-storepass", ks_pass, "-keypass", ks_pass,
+                           "-dname", "CN=SoFntGram, O=SoFntGram"], stdout=subprocess.DEVNULL)
+    print("prepare: no SOFNT_KEYSTORE_FILE / SOFNT_KEYSTORE_PASSWORD: the APK is signed with a new throwaway key "
+          "(Android will not install it as an update over a build signed with another key)")
+write("API_KEYS", "APP_ID=%s\nAPP_HASH=\"%s\"\nMAPS_V2_API=\nSIGNING_KEY_STORE_PASSWORD=%s\nSIGNING_KEY_ALIAS=%s\nSIGNING_KEY_PASSWORD=%s\n"
+      % (app_id, app_hash, ks_pass, KEY_ALIAS, ks_pass))
+
+# 4. application name: manifests use @string/exteraAppName, the in-app texts use AppName
 strings = "TMessagesProj/src/main/res/values/strings.xml"
 sub_once(strings, r'(<string name="AppName">)[^<]*(</string>)', r"\g<1>" + APP_NAME + r"\g<2>")
 sub_once(strings, r'(<string name="AppNameBeta">)[^<]*(</string>)', r"\g<1>" + APP_NAME + r"\g<2>")
+sub_once("TMessagesProj/src/main/res/values/extera.xml", r'(<string name="exteraAppName"[^>]*>)[^<]*(</string>)', r"\g<1>" + APP_NAME + r"\g<2>")
 
-# 4. Firebase config: the plugin wants a client entry for every application id we build
-gs = "TMessagesProj_App/google-services.json"
+# 5. Firebase config: the plugin wants a client entry for every application id we build
+gs = "TMessagesProj/google-services.json"
 data = json.load(open(gs, encoding="utf-8"))
 have = {c["client_info"]["android_client_info"]["package_name"] for c in data["client"]}
-template = next(c for c in data["client"] if c["client_info"]["android_client_info"]["package_name"] == "org.telegram.messenger.beta")
-for suffix in ("", ".beta", ".web"):
+template = data["client"][0]
+for suffix in ("", ".beta"):
     name = PACKAGE + suffix
     if name not in have:
         c = json.loads(json.dumps(template))
@@ -80,12 +97,7 @@ for suffix in ("", ".beta", ".web"):
         data["client"].append(c)
 json.dump(data, open(gs, "w", encoding="utf-8"), indent=2)
 
-# 5. build only the architecture of a modern phone (4x faster); remove this step to build for all
-app_gradle = "TMessagesProj_App/build.gradle"
-s = read(app_gradle)
-s2 = re.sub(r'(\n        afat \{\n            ndk \{\n                abiFilters )"[^\n]*"', r'\1"arm64-v8a"', s, count=1)
-if s2 != s:
-    write(app_gradle, s2)
+# (the architecture is chosen by the build task: assembleLiteArm64Debug builds arm64-v8a only, no patch needed)
 
 # 6. keep the stack trace of a Java crash in Downloads (see SofntCrashLog)
 app_loader = "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java"
@@ -95,8 +107,9 @@ if "SofntCrashLog" not in read(app_loader):
 
 
 # 7. fork settings: no Google Play billing, no passkeys (they only work for official application ids)
-sub_once(build_vars, r"IS_BILLING_UNAVAILABLE = false;", "IS_BILLING_UNAVAILABLE = true;")
-sub_once(build_vars, r"SUPPORTS_PASSKEYS = true;", "SUPPORTS_PASSKEYS = false;")
+build_vars = "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+sub_once(build_vars, r"IS_BILLING_UNAVAILABLE = [^;]*;", "IS_BILLING_UNAVAILABLE = true;")
+sub_once(build_vars, r"SUPPORTS_PASSKEYS = [^;]*;", "SUPPORTS_PASSKEYS = false;")
 
 
 # 8. SoFntGram code hooks in the official sources (every patch is checked and skipped when already applied)
@@ -126,8 +139,8 @@ patch(PA, "import org.telegram.ui.ActionBar.ActionBar;\n",
       "import com.sofnt.messenger.profile.SofntUsername;\nimport com.sofnt.messenger.ui.SofntEditors;\nimport com.sofnt.messenger.ui.SofntSettingsActivity;\nimport com.sofnt.messenger.ui.SofntValueSheet;\n", M)
 patch(PA, "    private int chatRow;\n", "    private int chatRow;\n    private int sofntRow;\n", M)
 patch(PA, "        chatRow = -1;\n", "        chatRow = -1;\n        sofntRow = -1;\n", M)
-patch(PA, "                settingsSectionRow2 = rowCount++;\n                chatRow = rowCount++;\n",
-      "                settingsSectionRow2 = rowCount++;\n                sofntRow = rowCount++;\n                chatRow = rowCount++;\n", M)
+patch(PA, "                settingsSectionRow2 = rowCount++;\n                exteraRow = rowCount++;\n                chatRow = rowCount++;\n",
+      "                settingsSectionRow2 = rowCount++;\n                exteraRow = rowCount++;\n                sofntRow = rowCount++;\n                chatRow = rowCount++;\n", M)
 patch(PA, "            } else if (position == chatRow) {\n                presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));\n",
       "            } else if (position == sofntRow) {\n                presentFragment(new SofntSettingsActivity());\n"
       "            } else if (position == chatRow) {\n                presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));\n", M)
@@ -156,13 +169,17 @@ patch(PA, "boolean hasPhone = user != null && (!TextUtils.isEmpty(user.phone) ||
       "boolean hasPhone = user != null && (!TextUtils.isEmpty(user.phone) || !TextUtils.isEmpty(vcardPhone) || DisplayResolver.hasChangedPhone(user.id, user.id == UserConfig.getInstance(currentAccount).getClientUserId()));", M)
 patch(PA, "                        String phoneNumber;\n                        if (user != null && !TextUtils.isEmpty(vcardPhone)) {",
       "                        String phoneNumber;\n                        DisplayResolver.Value shownPhone = null;\n                        if (user != null && !TextUtils.isEmpty(vcardPhone)) {", M)
-patch(PA, "                        } else if (user != null && !TextUtils.isEmpty(user.phone)) {\n                            text = PhoneFormat.getInstance().format(\"+\" + user.phone);\n                            phoneNumber = user.phone;\n",
-      "                        } else if (user != null && !(shownPhone = DisplayResolver.phone(user.id, user.id == UserConfig.getInstance(currentAccount).getClientUserId(), user.phone)).isHidden() && !TextUtils.isEmpty(shownPhone.text)) {\n                            text = PhoneFormat.getInstance().format(\"+\" + shownPhone.text);\n                            phoneNumber = shownPhone.text;\n", M)
-patch(PA, "                        if (user != null && user.phone != null && user.phone.length() != 0) {\n                            value = PhoneFormat.getInstance().format(\"+\" + user.phone);\n                        } else {\n                            value = LocaleController.getString(R.string.NumberUnknown);\n                        }\n",
-      "                        DisplayResolver.Value shownNumber = user == null ? null : DisplayResolver.phone(user.id, true, user.phone);\n"
-      "                        if (SofntConfig.isStreamerMode()) {\n                            value = StreamerMask.MASK;\n"
-      "                        } else if (shownNumber != null && !TextUtils.isEmpty(shownNumber.text)) {\n                            value = PhoneFormat.getInstance().format(\"+\" + shownNumber.text);\n"
+patch(PA, "                        } else if (user != null && !TextUtils.isEmpty(user.phone) && !(ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())) {\n                            text = PhoneFormat.getInstance().format(\"+\" + user.phone);\n                            phoneNumber = user.phone;\n",
+      "                        } else if (user != null && !(ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId()) && !(shownPhone = DisplayResolver.phone(user.id, user.id == UserConfig.getInstance(currentAccount).getClientUserId(), user.phone)).isHidden() && !TextUtils.isEmpty(shownPhone.text)) {\n"
+      "                            text = shownPhone.isChanged() ? shownPhone.text : PhoneFormat.getInstance().format(\"+\" + shownPhone.text);\n"
+      "                            phoneNumber = com.sofnt.messenger.profile.SofntPhone.digits(shownPhone.text);\n", M)
+patch(PA, "                        } else if (user != null && user.phone != null && user.phone.length() != 0) {\n                            value = PhoneFormat.getInstance().format(\"+\" + user.phone);\n                        } else {\n                            value = LocaleController.getString(R.string.NumberUnknown);\n                        }\n",
+      "                        } else if (SofntConfig.isStreamerMode()) {\n                            value = StreamerMask.MASK;\n"
+      "                        } else if (user != null && (shownNumber = DisplayResolver.phone(user.id, true, user.phone)) != null && !TextUtils.isEmpty(shownNumber.text)) {\n"
+      "                            value = shownNumber.isChanged() ? shownNumber.text : PhoneFormat.getInstance().format(\"+\" + shownNumber.text);\n"
       "                        } else {\n                            value = LocaleController.getString(R.string.NumberUnknown);\n                        }\n", M)
+patch(PA, "                        TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();\n                        String value;\n                        if (ExteraConfig.getHidePhoneNumber()) {\n                            value = LocaleController.getString(R.string.MobileHidden);\n",
+      "                        TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();\n                        String value;\n                        DisplayResolver.Value shownNumber = null;\n                        if (ExteraConfig.getHidePhoneNumber()) {\n                            value = LocaleController.getString(R.string.MobileHidden);\n", M, skip_if="DisplayResolver.Value shownNumber = null;")
 
 # tap on a changed value opens the SoFntGram sheet; holding the own number or username offers to change it
 patch(PA, "            } else {\n                processOnClickOrPress(position, view, x, y);\n            }\n        });\n\n        listView.setOnItemLongClickListener(",
@@ -176,14 +193,14 @@ patch(PA, "        } else if (position == usernameRow) {\n            itemOption
 patch(PA, "        } else if (position == phoneRow) {\n            itemOptions.add(R.drawable.menu_storage_path, getString(R.string.ProfilePhoneEdit), () -> {\n                presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANGE_PHONE_NUMBER));\n            });\n",
       "        } else if (position == phoneRow) {\n            itemOptions.add(R.drawable.menu_storage_path, getString(R.string.ProfilePhoneEdit), () -> {\n                presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANGE_PHONE_NUMBER));\n            });\n"
       "            itemOptions.add(R.drawable.msg_edit, getString(R.string.SofntEditPhoneAsk), () -> SofntEditors.editPhone(this));\n", M)
-patch(PA, "            o.setLongPressSelectionEnabled(false);\n            if (position == phoneRow) {\n                if (userInfo != null && userInfo.phone_calls_available) {",
+patch(PA, "            o.setLongPressSelectionEnabled(false);\n            if (position == phoneRow) {\n                if (false && userInfo != null && userInfo.phone_calls_available) {",
       "            o.setLongPressSelectionEnabled(false);\n            if (user.id == getUserConfig().getClientUserId()) {\n                o.add(R.drawable.msg_edit, getString(R.string.SofntEditPhoneAsk), () -> SofntEditors.editPhone(this));\n            }\n"
-      "            if (position == phoneRow) {\n                if (userInfo != null && userInfo.phone_calls_available) {", M)
-patch(PA, "            if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null) {\n                return false;\n            }\n\n            if (position == phoneRow && user.phone.startsWith(\"888\")) {",
-      "            if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null || SofntConfig.isStreamerMode()) {\n                return false;\n            }\n\n            if (position == phoneRow && user.phone.startsWith(\"888\")) {", M)
+      "            if (position == phoneRow) {\n                if (false && userInfo != null && userInfo.phone_calls_available) {", M)
+patch(PA, "            if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null ||\n                    (ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())) {\n                return false;\n            }\n",
+      "            if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null || SofntConfig.isStreamerMode() ||\n                    (ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())) {\n                return false;\n            }\n", M)
 patch(PA, "Uri.parse(\"tel:+\" + user.phone)", "Uri.parse(\"tel:+\" + sofntShownPhone(user))", M, count=1)
-patch(PA, "android.content.ClipData.newPlainText(\"label\", \"+\" + user.phone)", "android.content.ClipData.newPlainText(\"label\", \"+\" + sofntShownPhone(user))", M)
-patch(PA, "            textToCopy = user.phone;\n", "            textToCopy = sofntShownPhone(user);\n", M)
+patch(PA, "android.content.ClipData.newPlainText(\"label\", \"+\" + user.phone)", "android.content.ClipData.newPlainText(\"label\", \"+\" + sofntShownPhone(user))", M, skip_if="sofntShownPhoneText(user)")
+patch(PA, "            textToCopy = user.phone;\n", "            textToCopy = sofntShownPhone(user);\n", M, skip_if="textToCopy = sofntShownPhoneText(user)")
 
 # additional usernames that exist only in SoFntGram
 patch(PA, "                            usernames = user == null ? new ArrayList<>() : new ArrayList<>(user.usernames);\n",
@@ -228,11 +245,6 @@ patch(SA, "            case 1:\n                presentSettingFragment(new UserI
       "            case 100:\n                presentSettingFragment(new com.sofnt.messenger.ui.SofntSettingsActivity());\n                break;\n"
       "            case 1:\n                presentSettingFragment(new UserInfoActivity());\n                break;\n", M)
 
-
-# the native libraries are built by the TMessagesProj library module, so the ABI filter has to be there
-patch("TMessagesProj/build.gradle",
-      "        multiDexEnabled true\n\n        externalNativeBuild {\n            cmake {\n                version '3.22.1'",
-      "        multiDexEnabled true\n\n        ndk {\n            abiFilters \"arm64-v8a\"\n        }\n\n        externalNativeBuild {\n            cmake {\n                version '3.22.1'", M)
 
 # ---------------------------------------------------------------- streamer mode: every place that shows personal data
 import re as _re
@@ -292,20 +304,23 @@ LC = J + "ui/Business/ProfileLocationCell.java"
 patch(LC, "textView1.setText(value.address);", "textView1.setText(com.sofnt.messenger.profile.StreamerMask.text(value.address));", "M")
 patch(LC, "if (value.geo_point != null) {", "if (value.geo_point != null && !com.sofnt.messenger.profile.StreamerMask.active()) {", "M")
 
-# top of the Settings tab: "phone . @username", also shows a number changed in SoFntGram
+# top of the Settings tab: "phone . @username", also shows a number changed in SoFntGram (exteraGram's own "hide number" stays in force)
 SA = J + "ui/SettingsActivity.java"
-old_header = ('        if (user != null) {\n            sb.append(PhoneFormat.getInstance().format("+" + user.phone));\n        }\n'
-              '        final String username = UserObject.getPublicUsername(user);\n        if (username != null) {\n            sb.append(" \u2022 @").append(username);\n        }\n')
+old_header = ('        if (user != null && !ExteraConfig.getHidePhoneNumber()) {\n            sb.append(PhoneFormat.getInstance().format("+" + user.phone));\n        }\n'
+              '        final String username = UserObject.getPublicUsername(user);\n        if (username != null) {\n            if (!TextUtils.isEmpty(sb)) {\n                sb.append(" \u2022 ");\n            }\n            sb.append("@").append(username);\n        }\n')
 new_header = ('        if (com.sofnt.messenger.profile.StreamerMask.active()) {\n'
               '            sb.append(com.sofnt.messenger.profile.StreamerMask.MASK).append(" \u2022 ").append(com.sofnt.messenger.profile.StreamerMask.MASK);\n'
               '        } else {\n'
-              '            if (user != null) {\n'
+              '            if (user != null && !ExteraConfig.getHidePhoneNumber()) {\n'
               '                com.sofnt.messenger.profile.DisplayResolver.Value sofntPhone = com.sofnt.messenger.profile.DisplayResolver.phone(user.id, true, user.phone);\n'
-              '                sb.append(PhoneFormat.getInstance().format("+" + (sofntPhone.text != null ? sofntPhone.text : user.phone)));\n'
+              '                sb.append(sofntPhone.isChanged() ? sofntPhone.text : PhoneFormat.getInstance().format("+" + user.phone));\n'
               '            }\n'
               '            final String username = UserObject.getPublicUsername(user);\n'
               '            if (username != null) {\n'
-              '                sb.append(" \u2022 @").append(username);\n'
+              '                if (!TextUtils.isEmpty(sb)) {\n'
+              '                    sb.append(" \u2022 ");\n'
+              '                }\n'
+              '                sb.append("@").append(username);\n'
               '            }\n'
               '        }\n')
 patch(SA, old_header, new_header, "M")
@@ -385,26 +400,61 @@ if "SofntLaunchWidget" not in mfw:
         sys.exit("prepare: no </application> in the manifest")
     write(MFW, head + receiver + "    " + sep + tail)
 
-# app icons: SoFntGram first (colour and black-and-white), every icon selectable without Premium
-LI = J + "ui/LauncherIconController.java"
-patch(LI, 'DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault),',
-      'DEFAULT("DefaultIcon", R.drawable.sofnt_icon_bg, R.mipmap.sofnt_icon_fg, R.string.SofntIconDefault),\n'
-      '        SOFNT_MONO("SofntMonoIcon", R.drawable.sofnt_mono_bg, R.mipmap.sofnt_mono_fg, R.string.SofntIconMono),\n'
-      '        SOFNT_MONO_LIGHT("SofntMonoLightIcon", R.drawable.sofnt_mono_light_bg, R.mipmap.sofnt_mono_light_fg, R.string.SofntIconMonoLight),', "SOFNT_MONO")
-for key in ("AppIconPremium", "AppIconTurbo", "AppIconNox"):
-    s = read(LI)
-    write(LI, s.replace("R.string.%s, true)" % key, "R.string.%s)" % key))
+# app icons. exteraGram keeps every launcher icon as an activity-alias that is generated from appicons/icons.json and committed
+# (AndroidManifest-appicons.xml + GeneratedAppIcons.java), and does not use LauncherIconController. We edit the generated files:
+#   - the "default" icon becomes the colour SoFntGram icon, two black-and-white SoFntGram icons follow it
+#   - exteraGram's own icon files that carry the same resource name as ours are removed (a .webp next to our .png is a duplicate resource)
+GAI = "TMessagesProj/src/main/java/com/exteragram/messenger/appicons/GeneratedAppIcons.java"
+default_old = ('AppIcon.of("default", "com.exteragram.messenger.DefaultIcon", "always", R.string.AppIconDefault, null, R.string.AppIconDefaultInfo, null, 0, "exteraGram", null, '
+               'R.color.ic_background, true, R.mipmap.ic_launcher_foreground, R.drawable.ic_monochrome),\n')
+default_new = ('AppIcon.of("default", "com.exteragram.messenger.DefaultIcon", "always", R.string.SofntIconDefault, null, 0, null, 0, "exteraGram", null, '
+               'R.drawable.sofnt_icon_bg, false, R.mipmap.sofnt_icon_fg, R.mipmap.sofnt_icon_mono),\n'
+               '            AppIcon.of("sofnt_mono", "com.exteragram.messenger.SofntMonoIcon", "always", R.string.SofntIconMono, null, 0, null, 0, "exteraGram", null, '
+               'R.drawable.sofnt_mono_bg, false, R.mipmap.sofnt_mono_fg, 0),\n'
+               '            AppIcon.of("sofnt_mono_light", "com.exteragram.messenger.SofntMonoLightIcon", "always", R.string.SofntIconMonoLight, null, 0, null, 0, "exteraGram", null, '
+               'R.drawable.sofnt_mono_light_bg, false, R.mipmap.sofnt_mono_light_fg, 0),\n')
+patch(GAI, default_old, default_new, "sofnt_mono_light")
 
-MF = "TMessagesProj/src/main/AndroidManifest.xml"
-alias = ('        <activity-alias\n            android:enabled="false"\n            android:name="org.telegram.messenger.%s"\n'
-         '            android:targetActivity="org.telegram.ui.LaunchActivity"\n            android:icon="@mipmap/%s_launcher"\n'
-         '            android:roundIcon="@mipmap/%s_launcher_round"\n            android:exported="true">\n\n'
-         '            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n'
+MFI = "TMessagesProj/src/main/AndroidManifest-appicons.xml"
+alias = ('        <activity-alias\n            android:name="com.exteragram.messenger.%s"\n            android:enabled="false"\n            android:exported="true"\n'
+         '            android:icon="@mipmap/%s_launcher"\n            android:roundIcon="@mipmap/%s_launcher_round"\n'
+         '            android:targetActivity="org.telegram.ui.LaunchActivity">\n\n'
+         '            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n\n'
          '                <category android:name="android.intent.category.LAUNCHER" />\n'
-         '                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />\n            </intent-filter>\n'
-         '            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />\n        </activity-alias>\n\n')
-vintage = '        <activity-alias\n            android:enabled="false"\n            android:name="org.telegram.messenger.VintageIcon"'
-patch(MF, vintage, alias % ("SofntMonoIcon", "sofnt_mono", "sofnt_mono") + alias % ("SofntMonoLightIcon", "sofnt_mono_light", "sofnt_mono_light") + vintage, "SofntMonoIcon")
+         '                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />\n            </intent-filter>\n\n'
+         '            <meta-data\n                android:name="android.app.shortcuts"\n                android:resource="@xml/shortcuts" />\n        </activity-alias>\n\n')
+mfi = read(MFI)
+if "SofntMonoIcon" not in mfi:
+    anchor = '        <activity-alias\n            android:name="com.exteragram.messenger.WinterIcon"'
+    if mfi.count(anchor) != 1:
+        sys.exit("prepare: WinterIcon alias not found in " + MFI)
+    write(MFI, mfi.replace(anchor, alias % ("SofntMonoIcon", "sofnt_mono", "sofnt_mono") + alias % ("SofntMonoLightIcon", "sofnt_mono_light", "sofnt_mono_light") + anchor, 1))
+
+# a launcher icon that was hidden by hide mode must not be brought back by exteraGram's own start-up check
+AIC = "TMessagesProj/src/main/java/com/exteragram/messenger/appicons/AppIconController.java"
+patch(AIC, "    public static void fixLauncherIconIfNeeded() {\n",
+      "    public static void fixLauncherIconIfNeeded() {\n        if (com.sofnt.messenger.SofntConfig.getBoolean(com.sofnt.messenger.SofntKeys.HIDE_ICON_HIDDEN)) {\n            return;\n        }\n", "M", skip_if="SofntKeys.HIDE_ICON_HIDDEN")
+# debug builds count as "beta" for exteraGram and would show its beta picture instead of the SoFntGram icon
+AI = "TMessagesProj/src/main/java/com/exteragram/messenger/appicons/AppIcon.java"
+ai = read(AI)
+if "isDefault() && BuildVars.isBetaApp()" in ai:
+    write(AI, ai.replace("isDefault() && BuildVars.isBetaApp()", "false"))
+
+# our launcher icon files (default icon + its round version) live in res-appicons, next to exteraGram's: drop the same-named files of other types
+RA = "TMessagesProj/src/main/res-appicons"
+for dirpath, _, files in os.walk(RA):
+    for f in files:
+        stem, ext = os.path.splitext(f)
+        if stem in ("ic_launcher", "ic_launcher_round") and ext in (".png", ".xml"):
+            for other in files:
+                if other != f and os.path.splitext(other)[0] == stem:
+                    os.remove(os.path.join(dirpath, other))
+
+# exteraGram checks its own releases channel: a SoFntGram build must not offer exteraGram's APK as its update
+UU = "TMessagesProj/src/main/java/com/exteragram/messenger/updater/UpdaterUtils.java"
+patch(UU, "    public static void getAppUpdate(Utilities.Callback2<TLRPC.TL_help_appUpdate, TLRPC.TL_error> callback) {\n",
+      "    public static void getAppUpdate(Utilities.Callback2<TLRPC.TL_help_appUpdate, TLRPC.TL_error> callback) {\n"
+      "        if (true) { // SoFntGram: no exteraGram updates\n            TLRPC.TL_error sofntError = new TLRPC.TL_error();\n            sofntError.text = \"NO_UPDATE_METADATA\";\n            callback.run(null, sofntError);\n            return;\n        }\n", "M", skip_if="SoFntGram: no exteraGram updates")
 
 # ---------------------------------------------------------------- FR-3, FR-4, FR-5: Stars, Gram/TON and gifts count shown as set in SoFntGram
 # Display only: balance checks before paying or sending a gift keep using Telegram's real balance.
@@ -454,9 +504,9 @@ patch(J + "ui/Gifts/ProfileGiftsContainer.java", "    public int getGiftsCount()
 # ---------------------------------------------------------------- gifts: sofnt.gram links
 # sofnt.gram is not a real domain: make it clickable in message text, and open it from Browser.openUrl before Telegram sees it
 patch(J + "messenger/AndroidUtilities.java",
-      "            gatherLinks(links, text, LinkifyPort.WEB_URL, new String[]{\"http://\", \"https://\", \"tg://\", \"tonsite://\"}, sUrlMatchFilter, internalOnly);\n        }\n        pruneOverlaps(links);\n",
-      "            gatherLinks(links, text, LinkifyPort.WEB_URL, new String[]{\"http://\", \"https://\", \"tg://\", \"tonsite://\"}, sUrlMatchFilter, internalOnly);\n"
-      "            java.util.regex.Matcher sofntGift = com.sofnt.messenger.gifts.app.SofntGiftLinks.PATTERN.matcher(text);\n"
+      "            gatherLinks(links, plainText, LinkifyPort.WEB_URL, new String[]{\"http://\", \"https://\", \"tg://\", \"tonsite://\"}, sUrlMatchFilter, internalOnly);\n        }\n        pruneOverlaps(links);\n",
+      "            gatherLinks(links, plainText, LinkifyPort.WEB_URL, new String[]{\"http://\", \"https://\", \"tg://\", \"tonsite://\"}, sUrlMatchFilter, internalOnly);\n"
+      "            java.util.regex.Matcher sofntGift = com.sofnt.messenger.gifts.app.SofntGiftLinks.PATTERN.matcher(plainText);\n"
       "            while (sofntGift.find()) {\n"
       "                LinkSpec sofntSpec = new LinkSpec();\n"
       "                sofntSpec.url = sofntGift.group();\n"
@@ -567,8 +617,8 @@ patch(LA, "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n",
       "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n        com.sofnt.messenger.ping.SofntPing.onResume(this);\n", "M", skip_if="SofntPing.onResume(this)")
 
 # ping editor takes the back button first (FR-49)
-patch(LA, "    public boolean onBackPressed(boolean invoked) {\n        if (FloatingDebugController.onBackPressed(invoked)) {\n",
-      "    public boolean onBackPressed(boolean invoked) {\n        if (com.sofnt.messenger.ping.SofntPing.onBack(invoked)) {\n            return false;\n        }\n        if (FloatingDebugController.onBackPressed(invoked)) {\n",
+patch(LA, "    public boolean onBackPressed(boolean invoked) {\n        if (FloatingDebugController.onBackPressed(invoked) || IconPickerController.onBackPressed(invoked)) {\n",
+      "    public boolean onBackPressed(boolean invoked) {\n        if (com.sofnt.messenger.ping.SofntPing.onBack(invoked)) {\n            return false;\n        }\n        if (FloatingDebugController.onBackPressed(invoked) || IconPickerController.onBackPressed(invoked)) {\n",
       "M", skip_if="SofntPing.onBack(")
 
 print("prepare: done")

@@ -48,7 +48,7 @@ public class SofntPingEditor extends FrameLayout {
         addView(hint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
         preview = new SofntPingView(context);
-        preview.setAlpha(1f);
+        preview.applyStyle(true);
         preview.set(SofntPingView.STATE_PING, 42);
         addView(preview, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
 
