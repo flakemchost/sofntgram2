@@ -118,10 +118,21 @@ jobs:
             buildscript.repositories {
               maven { url = mirror }
             }
-            // project dependencies too (exteraGram declares its repositories per project, in this order: Tools/maven, mavenCentral, google).
-            // The mirror goes first; whatever it does not have (hook-core etc. live in Tools/maven) falls through to the next repository.
-            repositories {
-              maven { url = mirror }
+            // Only :TMessagesProj, and only for the Full-only libraries that the runner failed to download from Maven Central.
+            // The mirror must NOT be added to the other modules: a project that declares any repository ignores the settings ones
+            // (google() / mavenCentral()), and androidx artifacts live on Google Maven, not on the Central mirror.
+            if (project.path == ':TMessagesProj') {
+              repositories {
+                maven {
+                  url = mirror
+                  content {
+                    includeGroup 'org.lsposed.hiddenapibypass'
+                    includeGroup 'com.linkedin.dexmaker'
+                    includeGroup 'org.mvel'
+                    includeGroup 'com.bytedance.android'
+                  }
+                }
+              }
             }
           }
           GRADLE
