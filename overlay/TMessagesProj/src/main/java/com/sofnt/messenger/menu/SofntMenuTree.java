@@ -20,7 +20,7 @@ public final class SofntMenuTree {
         List<SofntMenuNode> categories = new ArrayList<>();
         categories.add(cat("profile", "sofnt_cat_profile",
                 sub("profile.mydata", "profile_mydata"),
-                sub("profile.gifts", "profile_gifts"),
+                sub("profile.gifts", "profile_gifts", "sofnt_sub_gifts"),
                 sub("profile.balances", "profile_balances"),
                 sub("profile.look", null),
                 sub("profile.card", null),

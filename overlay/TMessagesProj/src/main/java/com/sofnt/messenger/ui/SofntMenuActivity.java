@@ -17,6 +17,7 @@ import com.sofnt.messenger.menu.SofntMenuNode;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -30,10 +31,11 @@ import org.telegram.ui.Components.RecyclerListView;
  * A node without children is a screen without settings yet: it shows an empty state (the node is not hidden, so the navigation is ready for the feature).
  * Screens with working settings are SofntSectionActivity.
  */
-public class SofntMenuActivity extends BaseFragment {
+public class SofntMenuActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
     private final SofntMenuNode node;
     private RecyclerListView listView;
+    private RecyclerView.Adapter<?> listAdapter;
     private boolean animated;
 
     public SofntMenuActivity(SofntMenuNode node) {
@@ -66,13 +68,42 @@ public class SofntMenuActivity extends BaseFragment {
         listView = new RecyclerListView(context);
         listView.setVerticalScrollBarEnabled(false);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
-        listView.setAdapter(new Adapter(context));
+        Adapter adapter = new Adapter(context);
+        listAdapter = adapter;
+        listView.setAdapter(adapter);
         listView.setOnItemClickListener((view, position) -> open(node.children().get(position)));
         frame.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         return fragmentView;
     }
 
+    @Override
+    public boolean onFragmentCreate() {
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.sofntConfigChanged);
+        return super.onFragmentCreate();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.sofntConfigChanged);
+        super.onFragmentDestroy();
+    }
+
+    /** The icons follow the black and white setting and the theme. */
+    @Override
+    public void didReceivedNotification(int id, int account, Object... args) {
+        if (listAdapter != null) {
+            listAdapter.notifyDataSetChanged();
+        }
+    }
+
     private void open(SofntMenuNode child) {
+        if ("profile_gifts".equals(child.section)) {
+            // the gifts screen has all the gift settings itself: no extra step
+            presentFragment(new SofntGiftsActivity(SofntGiftsActivity.MODE_HUB));
+            return;
+        }
         if (child.children().isEmpty() && child.section != null) {
             presentFragment(new SofntSectionActivity(child.section));
         } else {
@@ -90,6 +121,7 @@ public class SofntMenuActivity extends BaseFragment {
             ImageView icon = new ImageView(context);
             icon.setImageResource(iconRes);
             icon.setAlpha(0.9f);
+            com.sofnt.messenger.filter.SofntColorFilter.applyToIcon(icon);
             box.addView(icon, LayoutHelper.createLinear(84, 84, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 16));
         }
         TextView desc = new TextView(context);

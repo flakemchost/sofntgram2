@@ -71,6 +71,7 @@ public class SofntMenuCell extends FrameLayout {
         titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         descView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
         arrowPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
+        com.sofnt.messenger.filter.SofntColorFilter.applyToIcon(iconView);
         needDivider = divider;
         invalidate();
     }
