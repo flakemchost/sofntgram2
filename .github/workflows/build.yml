@@ -82,7 +82,7 @@ jobs:
 
       - name: signing key
         env:
-          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_KEYSTORE_B64: ${{ secrets.SOFNT_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$SIGNING_KEYSTORE_B64" ]; then
             echo "$SIGNING_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sofnt.keystore"
