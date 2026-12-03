@@ -120,7 +120,7 @@ public final class SofntBackup {
             } catch (JSONException e) {
                 throw new IOException(e);
             }
-            putText(zip, MANIFEST, manifest.toString(2));
+            putText(zip, MANIFEST, manifest.toString());
             putText(zip, BLOCK_CONFIG, configToJson(host.defaults(), host.readConfig()).toString());
             putText(zip, BLOCK_PROFILES, profilesToJson(host.readProfiles()).toString());
             File root = host.filesRoot();
@@ -272,14 +272,14 @@ public final class SofntBackup {
                     sawEnd = true;
                     drain(zip);
                 } else if (BLOCK_CONFIG.equals(name)) {
-                    if (blockVersions.getOrDefault("config", 0) == 0 || blockVersions.get("config") > CONFIG_BLOCK_VERSION) {
+                    if (!known(blockVersions, "config", CONFIG_BLOCK_VERSION)) {
                         result.blocksSkipped++;
                         drain(zip);
                     } else {
                         configBlock = parseObject(readLimited(zip, MAX_JSON_BYTES));
                     }
                 } else if (BLOCK_PROFILES.equals(name)) {
-                    if (blockVersions.getOrDefault("profiles", 0) == 0 || blockVersions.get("profiles") > PROFILES_BLOCK_VERSION) {
+                    if (!known(blockVersions, "profiles", PROFILES_BLOCK_VERSION)) {
                         result.blocksSkipped++;
                         drain(zip);
                     } else {
@@ -287,7 +287,7 @@ public final class SofntBackup {
                     }
                 } else if (name.startsWith(FILES_PREFIX)) {
                     String rel = name.substring(FILES_PREFIX.length());
-                    if (blockVersions.getOrDefault("files", 0) == 0 || blockVersions.get("files") > FILES_BLOCK_VERSION || !validFilePath(rel)) {
+                    if (!known(blockVersions, "files", FILES_BLOCK_VERSION) || !validFilePath(rel)) {
                         result.filesSkipped++;
                         drain(zip);
                         continue;
@@ -403,6 +403,12 @@ public final class SofntBackup {
         result.configApplied = config.size();
         Collections.sort(result.touchedUsers);
         return result;
+    }
+
+    /** The block is listed in the manifest and its version is not newer than this reader knows. */
+    private static boolean known(Map<String, Integer> versions, String block, int supported) {
+        Integer v = versions.get(block);
+        return v != null && v >= 1 && v <= supported;
     }
 
     /** @return the value in the type of the default, or null when the key is unknown or the type does not match */
