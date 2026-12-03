@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       flavor:
-        description: "exteraGram flavor: Full (plugin runtime) or Lite (no plugin runtime)"
+        description: "exteraGram flavor: Lite (no plugin runtime) or Full (Python plugins, not verified for SoFntGram yet)"
         type: choice
-        options: [Full, Lite]
-        default: Full
+        options: [Lite, Full]
+        default: Lite
   push:
 
 env:
@@ -16,7 +16,7 @@ env:
   # and fix sofnt/prepare.py if it reports an anchor that no longer matches.
   EXTERAGRAM_COMMIT: b4d852f48f2734a0bee1a74a0939be621612262a
   # appType (Lite/Full) + minApi (Arm64 builds arm64-v8a only) + buildType
-  FLAVOR: ${{ inputs.flavor || 'Full' }}
+  FLAVOR: ${{ inputs.flavor || 'Lite' }}
 
 jobs:
   apk:
@@ -100,54 +100,11 @@ jobs:
           cp -r ../overlay/. .
           python3 ../sofnt/prepare.py
 
-      # Maven Central rate-limits shared GitHub runner IPs (HTTP 429), which killed the build while resolving Kotlin.
-      # This init script puts Google's Maven Central mirror in front of mavenCentral / the plugin portal
-      # for every build (including buildSrc), so one 429 no longer disables the whole repository.
-      - name: Gradle mirror (avoid Maven Central 429)
-        run: |
-          mkdir -p "$HOME/.gradle/init.d"
-          cat > "$HOME/.gradle/init.d/mirror.init.gradle" <<'GRADLE'
-          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
-          beforeSettings { s ->
-            s.pluginManagement.repositories {
-              maven { url = mirror }
-              gradlePluginPortal()
-            }
-          }
-          allprojects {
-            buildscript.repositories {
-              maven {
-                url = new File(System.getenv('GITHUB_WORKSPACE'), 'eg/Tools/maven')
-                content { includeGroupByRegex 'com[.]chaquo[.].*' }
-              }
-              maven { url = mirror }
-            }
-            // Only :TMessagesProj, and only for the Full-only libraries that the runner failed to download from Maven Central.
-            // The mirror must NOT be added to the other modules: a project that declares any repository ignores the settings ones
-            // (google() / mavenCentral()), and androidx artifacts live on Google Maven, not on the Central mirror.
-            if (project.path == ':TMessagesProj') {
-              repositories {
-                maven {
-                  url = mirror
-                  content {
-                    includeGroup 'org.lsposed.hiddenapibypass'
-                    includeGroup 'com.linkedin.dexmaker'
-                    includeGroup 'org.mvel'
-                    includeGroup 'com.bytedance.android'
-                    includeGroup 'com.jakewharton.android.repackaged'
-                  }
-                }
-              }
-            }
-          }
-          GRADLE
-
       - name: build
         working-directory: eg
         env:
           BUILD_PYTHON: python3.11
         run: |
-          export GH_TOKEN="${{ github.token }}"
           chmod +x gradlew
           # the task name carries the flavors: Arm64 = arm64-v8a only (exteraGram picks the ABI from the requested task)
           ./gradlew ":TMessagesProj:assemble${FLAVOR}Arm64Debug" --no-daemon --stacktrace
