@@ -71,6 +71,8 @@ public final class SofntPingPositions {
             case "SettingsActivity":
                 return LocaleController.getString(R.string.SofntPingWinSettings);
             case "SofntSettingsActivity":
+            case "SofntMenuActivity":
+            case "SofntSectionActivity":
                 return LocaleController.getString(R.string.SofntPingWinSofnt);
             case "none":
                 return LocaleController.getString(R.string.SofntPingWinOther);

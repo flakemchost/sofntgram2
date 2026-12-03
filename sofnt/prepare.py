@@ -645,6 +645,10 @@ patch(LA, "com.sofnt.messenger.hide.SofntAutoHide.setPaused(true);\n",
 patch(LA, "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n",
       "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n        com.sofnt.messenger.ping.SofntPing.onResume(this);\n", "M", skip_if="SofntPing.onResume(this)")
 
+# black and white filter (Design -> Color filter)
+patch(LA, "com.sofnt.messenger.ping.SofntPing.onResume(this);\n",
+      "com.sofnt.messenger.ping.SofntPing.onResume(this);\n        com.sofnt.messenger.filter.SofntColorFilter.install(this);\n", "M", skip_if="SofntColorFilter.install(")
+
 # ping editor takes the back button first (FR-49)
 patch(LA, "    public boolean onBackPressed(boolean invoked) {\n        if (FloatingDebugController.onBackPressed(invoked) || IconPickerController.onBackPressed(invoked)) {\n",
       "    public boolean onBackPressed(boolean invoked) {\n        if (com.sofnt.messenger.ping.SofntPing.onBack(invoked)) {\n            return false;\n        }\n        if (FloatingDebugController.onBackPressed(invoked) || IconPickerController.onBackPressed(invoked)) {\n",

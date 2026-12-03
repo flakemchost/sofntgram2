@@ -1,0 +1,175 @@
+package com.sofnt.messenger.ui;
+
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.sofnt.messenger.menu.SofntMenuNode;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RecyclerListView;
+
+/**
+ * One level of the SoFntGram settings structure (SofntMenuTree): a list of the children of a node.
+ * A node without children is a screen without settings yet: it shows an empty state (the node is not hidden, so the navigation is ready for the feature).
+ * Screens with working settings are SofntSectionActivity.
+ */
+public class SofntMenuActivity extends BaseFragment {
+
+    private final SofntMenuNode node;
+    private RecyclerListView listView;
+    private boolean animated;
+
+    public SofntMenuActivity(SofntMenuNode node) {
+        this.node = node;
+    }
+
+    @Override
+    public View createView(Context context) {
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setAllowOverlayTitle(true);
+        actionBar.setTitle(SofntMenuRes.title(context, "root".equals(node.key) ? null : node));
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) {
+                    finishFragment();
+                }
+            }
+        });
+
+        FrameLayout frame = new FrameLayout(context);
+        fragmentView = frame;
+        frame.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+
+        if (node.children().isEmpty()) {
+            frame.addView(createEmptyState(context), LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 32, 0, 32, 60));
+            return fragmentView;
+        }
+
+        listView = new RecyclerListView(context);
+        listView.setVerticalScrollBarEnabled(false);
+        listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
+        listView.setAdapter(new Adapter(context));
+        listView.setOnItemClickListener((view, position) -> open(node.children().get(position)));
+        frame.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        return fragmentView;
+    }
+
+    private void open(SofntMenuNode child) {
+        if (child.children().isEmpty() && child.section != null) {
+            presentFragment(new SofntSectionActivity(child.section));
+        } else {
+            presentFragment(new SofntMenuActivity(child));
+        }
+    }
+
+    private View createEmptyState(Context context) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        int iconRes = SofntMenuRes.icon(context, node);
+        if (iconRes != 0) {
+            ImageView icon = new ImageView(context);
+            icon.setImageResource(iconRes);
+            icon.setAlpha(0.9f);
+            box.addView(icon, LayoutHelper.createLinear(84, 84, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 16));
+        }
+        TextView desc = new TextView(context);
+        desc.setText(SofntMenuRes.desc(context, node));
+        desc.setTextSize(14);
+        desc.setGravity(Gravity.CENTER);
+        desc.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
+        box.addView(desc, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 8));
+
+        TextView empty = new TextView(context);
+        empty.setText(LocaleController.getString(R.string.sofnt_menu_empty));
+        empty.setTextSize(15);
+        empty.setGravity(Gravity.CENTER);
+        empty.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        box.addView(empty, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+
+        box.setAlpha(0f);
+        box.setTranslationY(AndroidUtilities.dp(14));
+        box.animate().alpha(1f).translationY(0).setDuration(240).setStartDelay(60).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+        return box;
+    }
+
+    /** Rows come in one after another (fade + a small shift) the first time the screen is shown. Going back keeps the screen and its scroll position. */
+    private void animateIn() {
+        if (animated || listView == null) {
+            return;
+        }
+        animated = true;
+        listView.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                listView.getViewTreeObserver().removeOnPreDrawListener(this);
+                for (int i = 0; i < listView.getChildCount(); i++) {
+                    View child = listView.getChildAt(i);
+                    child.setAlpha(0f);
+                    child.setTranslationY(AndroidUtilities.dp(14));
+                    child.animate().alpha(1f).translationY(0).setStartDelay(Math.min(i, 10) * 22L).setDuration(220)
+                            .setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+                }
+                return true;
+            }
+        });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        animateIn();
+    }
+
+    private class Adapter extends RecyclerListView.SelectionAdapter {
+        private final Context context;
+
+        Adapter(Context context) {
+            this.context = context;
+        }
+
+        @Override
+        public int getItemCount() {
+            return node.children().size();
+        }
+
+        @Override
+        public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            return true;
+        }
+
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+            SofntMenuCell cell = new SofntMenuCell(context);
+            cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            cell.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
+            return new RecyclerListView.Holder(cell);
+        }
+
+        @Override
+        public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
+            SofntMenuNode child = node.children().get(position);
+            ((SofntMenuCell) holder.itemView).set(SofntMenuRes.title(context, child), SofntMenuRes.desc(context, child),
+                    SofntMenuRes.icon(context, child), position != node.children().size() - 1);
+        }
+    }
+}

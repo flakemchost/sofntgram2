@@ -20,6 +20,11 @@ public final class SofntKeys {
 
     private SofntKeys() {}
 
+    /** Every registered key with its default value (read-only). Used by the backup (FR-58) to know the type of each setting. */
+    public static Map<String, Object> defaults() {
+        return java.util.Collections.unmodifiableMap(DEFAULTS);
+    }
+
     // ---- Server / consent (FR-59..63, NFR-6)
     public static final String SERVER_CONSENT = reg("server_consent", 0);       // SofntConfig.CONSENT_*
     public static final String SERVER_BASE_URL = reg("server_base_url", "");
@@ -48,6 +53,7 @@ public final class SofntKeys {
     public static final String CONFIG_PROFILES_JSON = reg("config_profiles_json", "[]"); // FR-27
     public static final String ACTIVE_CONFIG_PROFILE = reg("active_config_profile", "");
     public static final String WALLPAPER_PARTICLES_JSON = reg("wallpaper_particles_json", ""); // FR-28
+    public static final String COLOR_FILTER_BW = reg("color_filter_bw", false);         // black and white filter (Design -> Color filter)
     public static final String STATUS_BAR_JSON = reg("status_bar_json", "");            // FR-29
     public static final String APP_NAME_INDEX = reg("app_name_index", 0);               // FR-30
     public static final String CUSTOM_APP_NAME = reg("custom_app_name", "");
