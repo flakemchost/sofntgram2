@@ -82,32 +82,6 @@ public class ProfileDataStore {
         return d;
     }
 
-    /** Telegram ids of every own profile that has a saved record. Used by the backup (FR-58). */
-    public static List<Long> getOwnIds() {
-        ensurePrefs();
-        List<Long> ids = new ArrayList<>();
-        for (String key : ownPrefs.getAll().keySet()) {
-            if (key.startsWith("u")) {
-                try {
-                    ids.add(Long.parseLong(key.substring(1)));
-                } catch (NumberFormatException ignore) {
-                }
-            }
-        }
-        return ids;
-    }
-
-    /** Replaces the whole record of an own profile (restoring a backup, FR-58). It is marked as changed, so the server gets it when it is connected. */
-    public static void restoreOwn(long userId, ProfileData data) {
-        ensurePrefs();
-        ProfileData d = data.copy();
-        d.updatedAt = System.currentTimeMillis();
-        d.dirty = true;
-        synchronized (sync) {
-            commitOwn(userId, d);
-        }
-    }
-
     /** Own profiles with changes the server has not received yet. */
     public static List<Long> getDirtyOwnIds() {
         ensurePrefs();
