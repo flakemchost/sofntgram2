@@ -102,6 +102,15 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
     private int backupExportRow;
     private int backupImportRow;
     private int backupInfoRow;
+    private int themeCreateHeaderRow;
+    private int themeCreateRow;
+    private int themeCreateInfoRow;
+    private int themeFilesHeaderRow;
+    private int themeImportRow;
+    private int themeExportRow;
+    private int themeInfoRow;
+    private int themeLayersRow;
+    private int themeAutoRow;
     private int aboutHeaderRow;
     private int filterRow;
     private int filterInfoRow;
@@ -137,11 +146,14 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
         pingRow = pingSettingsRow = pingInfoRow = hideHeaderRow = hideRow = hideAppRow = hidePinRow = hideIconRow = hideInfoRow = -1;
         backupHeaderRow = backupExportRow = backupImportRow = backupInfoRow = aboutHeaderRow = versionRow = aboutInfoRow = -1;
         filterRow = filterInfoRow = -1;
+        themeCreateHeaderRow = themeCreateRow = themeCreateInfoRow = themeFilesHeaderRow = themeImportRow = themeExportRow = themeInfoRow = themeLayersRow = themeAutoRow = -1;
         switch (section) {
             case "profile_mydata":
                 phoneRow = rowCount++;
                 usernamesRow = rowCount++;
                 break;
+            case "integrations_music":
+                break; // opened as SofntMusicActivity by SofntMenuActivity; this screen is never built for it
             case "profile_gifts":
                 giftsSectionRow = rowCount++;
                 giftsRow = rowCount++;
@@ -163,6 +175,17 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 autoHideRecentsRow = rowCount++;
                 autoHideAlwaysRow = rowCount++;
                 autoHideInfoRow = rowCount++;
+                break;
+            case "design_themes":
+                themeCreateHeaderRow = rowCount++;
+                themeCreateRow = rowCount++;
+                themeCreateInfoRow = rowCount++;
+                themeFilesHeaderRow = rowCount++;
+                themeImportRow = rowCount++;
+                themeExportRow = rowCount++;
+                themeLayersRow = rowCount++;
+                themeAutoRow = rowCount++;
+                themeInfoRow = rowCount++;
                 break;
             case "design_filter":
                 filterRow = rowCount++;
@@ -253,6 +276,20 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(enabled);
                 }
+            } else if (position == themeCreateRow) {
+                SofntThemeUi.startCreate(this);
+            } else if (position == themeImportRow) {
+                SofntThemeUi.startImport(this);
+            } else if (position == themeExportRow) {
+                SofntThemeUi.startExport(this);
+            } else if (position == themeLayersRow) {
+                SofntThemeUi.startLayers(this);
+            } else if (position == themeAutoRow) {
+                boolean enabled = !SofntConfig.getBoolean(SofntKeys.THEME_AUTO_SWITCH);
+                SofntConfig.put(SofntKeys.THEME_AUTO_SWITCH, enabled);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(enabled);
+                }
             } else if (position == backupExportRow) {
                 startBackupExport();
             } else if (position == backupImportRow) {
@@ -319,7 +356,9 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
         if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
             return;
         }
-        if (requestCode == REQUEST_BACKUP_EXPORT) {
+        if (SofntThemeUi.handles(requestCode)) {
+            SofntThemeUi.onResult(this, requestCode, data.getData());
+        } else if (requestCode == REQUEST_BACKUP_EXPORT) {
             runBackupExport(data.getData());
         } else if (requestCode == REQUEST_BACKUP_IMPORT) {
             askBackupRestore(data.getData());
@@ -519,18 +558,18 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == pingRow || position == pingSettingsRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow || position == backupExportRow || position == backupImportRow || position == filterRow;
+            return position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == pingRow || position == pingSettingsRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow || position == backupExportRow || position == backupImportRow || position == filterRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow || position == themeAutoRow;
         }
 
         @Override
         public int getItemViewType(int position) {
-            if (position == profileHeaderRow || position == aboutHeaderRow || position == hideHeaderRow || position == autoHideHeaderRow || position == backupHeaderRow) {
+            if (position == profileHeaderRow || position == aboutHeaderRow || position == hideHeaderRow || position == autoHideHeaderRow || position == backupHeaderRow || position == themeCreateHeaderRow || position == themeFilesHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == streamerRow || position == pingRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideIconRow || position == filterRow) {
+            } else if (position == streamerRow || position == pingRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideIconRow || position == filterRow || position == themeAutoRow) {
                 return TYPE_CHECK;
-            } else if (position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == pingSettingsRow || position == versionRow || position == hideAppRow || position == hidePinRow || position == backupExportRow || position == backupImportRow) {
+            } else if (position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == pingSettingsRow || position == versionRow || position == hideAppRow || position == hidePinRow || position == backupExportRow || position == backupImportRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow) {
                 return TYPE_VALUE;
-            } else if (position == streamerInfoRow || position == autoHideInfoRow || position == pingInfoRow || position == aboutInfoRow || position == hideInfoRow || position == backupInfoRow || position == filterInfoRow) {
+            } else if (position == streamerInfoRow || position == autoHideInfoRow || position == pingInfoRow || position == aboutInfoRow || position == hideInfoRow || position == backupInfoRow || position == filterInfoRow || position == themeCreateInfoRow || position == themeInfoRow) {
                 return TYPE_INFO;
             }
             return TYPE_SHADOW;
@@ -570,6 +609,10 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                     HeaderCell cell = (HeaderCell) holder.itemView;
                     cell.setText(position == profileHeaderRow
                             ? LocaleController.getString(R.string.SofntSettingsProfile)
+                            : position == themeCreateHeaderRow
+                            ? LocaleController.getString(R.string.SofntThemeHeaderNew)
+                            : position == themeFilesHeaderRow
+                            ? LocaleController.getString(R.string.SofntThemeHeaderFiles)
                             : position == hideHeaderRow
                             ? LocaleController.getString(R.string.SofntHideHeader)
                             : position == autoHideHeaderRow
@@ -589,6 +632,8 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntAutoHideAlways), SofntConfig.getBoolean(SofntKeys.AUTOHIDE_ALWAYS), false);
                     } else if (position == hideRow) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntHideMode), DisguiseManager.isEnabled(), false);
+                    } else if (position == themeAutoRow) {
+                        cell.setTextAndCheck(LocaleController.getString(R.string.SofntThemeAuto), SofntConfig.getBoolean(SofntKeys.THEME_AUTO_SWITCH), false);
                     } else if (position == filterRow) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntFilterBw), SofntConfig.getBoolean(SofntKeys.COLOR_FILTER_BW), false);
                     } else if (position == hideIconRow) {
@@ -629,6 +674,14 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                         cell.setTextAndValue(LocaleController.getString(R.string.SofntBackupExport), shown, false);
                     } else if (position == backupImportRow) {
                         cell.setTextAndValue(LocaleController.getString(R.string.SofntBackupImport), "", false);
+                    } else if (position == themeCreateRow) {
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntThemeCreate), LocaleController.getString(R.string.SofntThemeCreateValue), false);
+                    } else if (position == themeImportRow) {
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntThemeImport), LocaleController.getString(R.string.SofntThemeImportValue), false);
+                    } else if (position == themeLayersRow) {
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntThemeLayers), LocaleController.getString(R.string.SofntThemeLayersValue), false);
+                    } else if (position == themeExportRow) {
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntThemeExport), LocaleController.getString(R.string.SofntThemeExportValue), false);
                     } else if (position == pingSettingsRow) {
                         cell.setTextAndValue(LocaleController.getString(R.string.SofntPingSettings), LocaleController.getString(R.string.SofntPingSettingsValue), false);
                     } else if (position == usernamesRow) {
@@ -650,7 +703,11 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 case TYPE_INFO: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
-                    cell.setText(position == streamerInfoRow
+                    cell.setText(position == themeCreateInfoRow
+                            ? LocaleController.getString(R.string.SofntThemeCreateInfo)
+                            : position == themeInfoRow
+                            ? LocaleController.getString(R.string.SofntThemeFilesInfo)
+                            : position == streamerInfoRow
                             ? LocaleController.getString(R.string.SofntStreamerModeInfo)
                             : position == autoHideInfoRow
                             ? LocaleController.getString(R.string.SofntAutoHideInfo)

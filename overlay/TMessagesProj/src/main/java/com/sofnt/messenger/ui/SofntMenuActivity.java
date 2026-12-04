@@ -104,6 +104,10 @@ public class SofntMenuActivity extends BaseFragment implements NotificationCente
             presentFragment(new SofntGiftsActivity(SofntGiftsActivity.MODE_HUB));
             return;
         }
+        if ("integrations_music".equals(child.section)) {
+            presentFragment(new SofntMusicActivity());
+            return;
+        }
         if (child.children().isEmpty() && child.section != null) {
             presentFragment(new SofntSectionActivity(child.section));
         } else {

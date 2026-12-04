@@ -15,7 +15,11 @@ Layout of exteraGram that matters here (it differs from the official tree):
 """
 import json, os, re, shutil, subprocess, sys, uuid
 
-PACKAGE = "com.sofnt.messenger"
+# Application id of the test build. It stays ".beta" until the very end of development; then it becomes "com.sofnt.messenger".
+# (Changing it makes Android treat the APK as a different app: no update over the installed one, data is not shared.)
+PACKAGE = "com.sofnt.messenger.beta"
+# ids that need a Firebase client entry: the current one and the final one
+FIREBASE_PACKAGES = ("com.sofnt.messenger.beta", "com.sofnt.messenger")
 APP_NAME = "SoFntGram"
 KEY_ALIAS = "sofnt"
 
@@ -89,8 +93,7 @@ gs = "TMessagesProj/google-services.json"
 data = json.load(open(gs, encoding="utf-8"))
 have = {c["client_info"]["android_client_info"]["package_name"] for c in data["client"]}
 template = data["client"][0]
-for suffix in ("", ".beta"):
-    name = PACKAGE + suffix
+for name in FIREBASE_PACKAGES:
     if name not in have:
         c = json.loads(json.dumps(template))
         c["client_info"]["android_client_info"]["package_name"] = name
@@ -415,6 +418,23 @@ default_new = ('AppIcon.of("default", "com.exteragram.messenger.DefaultIcon", "a
                'R.drawable.sofnt_mono_light_bg, false, R.mipmap.sofnt_mono_light_fg, 0),\n')
 patch(GAI, default_old, default_new, "sofnt_mono_light")
 
+# The debug build type takes <application android:icon> from config/debug/AndroidManifest.xml, which points at exteraGram's
+# own beta icon (ic_launcher_beta). Point it at our launcher icon instead. Do NOT also set the icon in src/main:
+# the manifest merger fails on two different values for the same attribute.
+MF_DBG = "TMessagesProj/config/debug/AndroidManifest.xml"
+md = read(MF_DBG)
+md2 = (md.replace('android:icon="@mipmap/ic_launcher_beta"', 'android:icon="@mipmap/ic_launcher"')
+         .replace('android:roundIcon="@mipmap/ic_launcher_beta"', 'android:roundIcon="@mipmap/ic_launcher_round"'))
+if md2 == md and 'ic_launcher_beta' in md:
+    raise SystemExit("prepare: could not patch the debug manifest icon")
+write(MF_DBG, md2)
+# the default launcher alias gets the same icon explicitly
+MF_ICONS = "TMessagesProj/src/main/AndroidManifest-appicons.xml"
+mi = read(MF_ICONS)
+default_alias_old = ('android:name="com.exteragram.messenger.DefaultIcon"\n            android:enabled="true"\n            android:exported="true"\n')
+if default_alias_old in mi and 'DefaultIcon"\n            android:enabled="true"\n            android:exported="true"\n            android:icon' not in mi:
+    write(MF_ICONS, mi.replace(default_alias_old, default_alias_old + '            android:icon="@mipmap/ic_launcher"\n            android:roundIcon="@mipmap/ic_launcher_round"\n', 1))
+
 MFI = "TMessagesProj/src/main/AndroidManifest-appicons.xml"
 alias = ('        <activity-alias\n            android:name="com.exteragram.messenger.%s"\n            android:enabled="false"\n            android:exported="true"\n'
          '            android:icon="@mipmap/%s_launcher"\n            android:roundIcon="@mipmap/%s_launcher_round"\n'
@@ -449,6 +469,15 @@ for dirpath, _, files in os.walk(RA):
             for other in files:
                 if other != f and os.path.splitext(other)[0] == stem:
                     os.remove(os.path.join(dirpath, other))
+
+# leftovers of the old layout (the launcher icons used to live in res/mipmap-*; unzip over an old checkout keeps them): duplicate resources otherwise
+RM = "TMessagesProj/src/main/res"
+if os.path.isdir(RM):
+    for d in os.listdir(RM):
+        if d.startswith("mipmap-"):
+            for f in os.listdir(os.path.join(RM, d)):
+                if os.path.splitext(f)[0] in ("ic_launcher", "ic_launcher_round"):
+                    os.remove(os.path.join(RM, d, f))
 
 # exteraGram checks its own releases channel: a SoFntGram build must not offer exteraGram's APK as its update
 UU = "TMessagesProj/src/main/java/com/exteragram/messenger/updater/UpdaterUtils.java"
@@ -616,9 +645,48 @@ patch(LA, "com.sofnt.messenger.hide.SofntAutoHide.setPaused(true);\n",
 patch(LA, "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n",
       "com.sofnt.messenger.hide.SofntAutoHide.setPaused(false);\n        com.sofnt.messenger.ping.SofntPing.onResume(this);\n", "M", skip_if="SofntPing.onResume(this)")
 
+# black and white filter (Design -> Color filter)
+patch(LA, "com.sofnt.messenger.ping.SofntPing.onResume(this);\n",
+      "com.sofnt.messenger.ping.SofntPing.onResume(this);\n        com.sofnt.messenger.filter.SofntColorFilter.install(this);\n", "M", skip_if="SofntColorFilter.install(")
+
 # ping editor takes the back button first (FR-49)
 patch(LA, "    public boolean onBackPressed(boolean invoked) {\n        if (FloatingDebugController.onBackPressed(invoked) || IconPickerController.onBackPressed(invoked)) {\n",
       "    public boolean onBackPressed(boolean invoked) {\n        if (com.sofnt.messenger.ping.SofntPing.onBack(invoked)) {\n            return false;\n        }\n        if (FloatingDebugController.onBackPressed(invoked) || IconPickerController.onBackPressed(invoked)) {\n",
       "M", skip_if="SofntPing.onBack(")
+
+# ---------------------------------------------------------------- music connection (FR-48) and themes that follow rules and music (FR-20, FR-84)
+# the OAuth return address (sofntgram://spotify-callback, sofntgram://yandex-callback) and the media-session reader
+MFM = "TMessagesProj/src/main/AndroidManifest.xml"
+mfm = read(MFM)
+if "SofntOAuthActivity" not in mfm:
+    music_manifest = (
+        '    <!-- sofnt: login return address of Spotify and Yandex (FR-48) -->\n'
+        '    <activity\n        android:name="com.sofnt.messenger.music.app.SofntOAuthActivity"\n        android:exported="true"\n'
+        '        android:launchMode="singleTask"\n        android:excludeFromRecents="true"\n        android:noHistory="true"\n'
+        '        android:theme="@android:style/Theme.Translucent.NoTitleBar">\n'
+        '        <intent-filter>\n            <action android:name="android.intent.action.VIEW" />\n'
+        '            <category android:name="android.intent.category.DEFAULT" />\n            <category android:name="android.intent.category.BROWSABLE" />\n'
+        '            <data android:scheme="sofntgram" android:host="spotify-callback" />\n        </intent-filter>\n'
+        '        <intent-filter>\n            <action android:name="android.intent.action.VIEW" />\n'
+        '            <category android:name="android.intent.category.DEFAULT" />\n            <category android:name="android.intent.category.BROWSABLE" />\n'
+        '            <data android:scheme="sofntgram" android:host="yandex-callback" />\n        </intent-filter>\n    </activity>\n\n'
+        '    <!-- sofnt: reads what Spotify and Yandex Music play from the media sessions (needs notification access) -->\n'
+        '    <service\n        android:name="com.sofnt.messenger.music.app.SofntMediaListener"\n        android:exported="true"\n'
+        '        android:label="@string/exteraAppName"\n        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">\n'
+        '        <intent-filter>\n            <action android:name="android.service.notification.NotificationListenerService" />\n        </intent-filter>\n    </service>\n\n')
+    head, sep, tail = mfm.rpartition("</application>")
+    if not sep:
+        sys.exit("prepare: no </application> in the manifest")
+    write(MFM, head + music_manifest + "    " + sep + tail)
+
+LA2 = J + "ui/LaunchActivity.java"
+patch(LA2, "com.sofnt.messenger.filter.SofntColorFilter.install(this);\n",
+      "com.sofnt.messenger.filter.SofntColorFilter.install(this);\n"
+      "        com.sofnt.messenger.music.app.SofntMusicHub.onResume(this);\n"
+      "        com.sofnt.messenger.ui.SofntThemeRuntime.onResume(this);\n", "M", skip_if="SofntMusicHub.onResume(this)")
+patch(LA2, "com.sofnt.messenger.ping.SofntPing.onPause();\n",
+      "com.sofnt.messenger.ping.SofntPing.onPause();\n"
+      "        com.sofnt.messenger.music.app.SofntMusicHub.onPause();\n"
+      "        com.sofnt.messenger.ui.SofntThemeRuntime.onPause();\n", "M", skip_if="SofntMusicHub.onPause()")
 
 print("prepare: done")

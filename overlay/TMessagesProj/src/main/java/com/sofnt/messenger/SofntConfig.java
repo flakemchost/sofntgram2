@@ -110,6 +110,11 @@ public class SofntConfig {
         write(key, v, edit -> edit.putString(key, v));
     }
 
+    /** Copy of every value that was set explicitly (values at their default are not in it). Used by the backup (FR-58). */
+    public static Map<String, Object> snapshot() {
+        return new java.util.HashMap<>(cache);
+    }
+
     /** Back to the default value from SofntKeys. */
     public static void reset(String key) {
         synchronized (sync) {

@@ -33,7 +33,7 @@ public final class SofntMenuTree {
                 sub("protect.privacy", "protect_privacy"),
                 sub("protect.auto", "protect_auto")));
         categories.add(cat("design", "sofnt_cat_design",
-                sub("design.themes", null),
+                sub("design.themes", "design_themes"),
                 sub("design.fonts", null),
                 sub("design.bubbles", null),
                 sub("design.animations", null),
@@ -78,7 +78,7 @@ public final class SofntMenuTree {
                 sub("data.profilesync", null),
                 sub("data.devices", null)));
         categories.add(cat("integrations", "sofnt_cat_integrations",
-                sub("integrations.music", null),
+                sub("integrations.music", "integrations_music"),
                 sub("integrations.ai", null),
                 sub("integrations.heroku", null),
                 sub("integrations.channelbot", null)));
