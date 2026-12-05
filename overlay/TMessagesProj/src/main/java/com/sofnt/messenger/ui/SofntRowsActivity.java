@@ -212,7 +212,20 @@ public abstract class SofntRowsActivity extends BaseFragment {
         return canLeave();
     }
 
+    private boolean refreshPosted;
+
+    /** Builds the rows again. While the list is computing a layout or scrolling it is done right after, so the adapter is never changed in the middle of it. */
     protected void refresh() {
+        if (listView != null && (listView.isComputingLayout())) {
+            if (!refreshPosted) {
+                refreshPosted = true;
+                listView.post(() -> {
+                    refreshPosted = false;
+                    refresh();
+                });
+            }
+            return;
+        }
         rows.clear();
         build();
         if (adapter != null) {
@@ -416,11 +429,13 @@ public abstract class SofntRowsActivity extends BaseFragment {
                     break;
                 case T_VIEW:
                     FrameLayout box = (FrameLayout) holder.itemView;
-                    if (r.view.getParent() != null) {
-                        ((ViewGroup) r.view.getParent()).removeView(r.view);
+                    if (r.view.getParent() != box) { // the same view stays where it is, so a touch on it is not cut off by a rebuild
+                        if (r.view.getParent() != null) {
+                            ((ViewGroup) r.view.getParent()).removeView(r.view);
+                        }
+                        box.removeAllViews();
+                        box.addView(r.view);
                     }
-                    box.removeAllViews();
-                    box.addView(r.view);
                     break;
                 case T_SLIDER:
                     ((SliderCell) holder.itemView).bind(r);

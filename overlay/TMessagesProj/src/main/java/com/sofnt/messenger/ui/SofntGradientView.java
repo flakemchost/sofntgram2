@@ -161,10 +161,7 @@ public class SofntGradientView extends View {
                         }
                     }
                     if (dragStop >= 0) {
-                        selected = dragStop;
-                        if (listener != null) {
-                            listener.onStopSelected(selected);
-                        }
+                        selected = dragStop; // the screen reads it when the finger is lifted, not now: rebuilding the list under a finger cuts the drag
                         invalidate();
                     }
                 } else if ("radial".equals(gradient.type)) {
