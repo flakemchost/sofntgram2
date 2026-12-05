@@ -91,6 +91,11 @@ public final class SofntKeys {
     public static final String NOW_PLAYING_ENABLED = reg("now_playing_enabled", false); // FR-48
     public static final String NOW_PLAYING_SOURCE = reg("now_playing_source", 2);       // 0 Spotify, 1 Yandex Music, 2 whichever plays (default)
 
+    // ---- Themes (FR-50): the rule that switched the look of the theme last (shown on the rules screen)
+    public static final String THEME_LAST_RULE = reg("theme_last_rule", -1);             // index in the rules of the theme, -1 = no rule, the fallback chose
+    public static final String THEME_LAST_RULE_VARIANT = reg("theme_last_rule_variant", "");
+    public static final String THEME_LAST_RULE_AT = reg("theme_last_rule_at", 0L);
+
     // ---- Interface (FR-49, FR-50)
     public static final String PING_INDICATOR = reg("ping_indicator", false);
     public static final String PING_POSITIONS_JSON = reg("ping_positions_json", "{}");  // FR-49: window name -> [x, y] as fractions 0..1

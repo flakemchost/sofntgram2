@@ -67,6 +67,7 @@ jobs:
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_gifts.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_theme.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_music.sh
+          JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_editor.sh
 
       - name: Android SDK (versions that exteraGram needs)
         run: |

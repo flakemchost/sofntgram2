@@ -53,6 +53,67 @@ public final class SofntCoverColor {
         return usable(cr, cg, cb);
     }
 
+    /**
+     * The main colors of a cover, most important first (FR-50: the palette of the cover, used by Mood and Visualizer). Same voting as dominant();
+     * a hue sector gives one color and colors closer than 60 to a stronger one are skipped. Empty when the cover has no color.
+     */
+    public static int[] palette(int[] argb, int count) {
+        if (argb == null || argb.length == 0 || count < 1) {
+            return new int[0];
+        }
+        final int bins = 24;
+        double[] weight = new double[bins];
+        double[] r = new double[bins];
+        double[] g = new double[bins];
+        double[] b = new double[bins];
+        double total = 0;
+        for (int p : argb) {
+            if (((p >>> 24) & 0xFF) < 128) {
+                continue;
+            }
+            int pr = (p >> 16) & 0xFF, pg = (p >> 8) & 0xFF, pb = p & 0xFF;
+            float[] hsv = hsv(pr, pg, pb);
+            if (hsv[1] < 0.22f || hsv[2] < 0.18f || (hsv[2] > 0.97f && hsv[1] < 0.35f)) {
+                continue;
+            }
+            int bin = Math.min(bins - 1, (int) (hsv[0] / 360f * bins));
+            double w = hsv[1] * (0.4 + 0.6 * hsv[2]);
+            weight[bin] += w;
+            r[bin] += pr * w;
+            g[bin] += pg * w;
+            b[bin] += pb * w;
+            total += w;
+        }
+        if (total < argb.length * 0.01) {
+            return new int[0];
+        }
+        Integer[] order = new Integer[bins];
+        for (int i = 0; i < bins; i++) {
+            order[i] = i;
+        }
+        java.util.Arrays.sort(order, (x, y) -> Double.compare(weight[y], weight[x]));
+        int[] out = new int[count];
+        int n = 0;
+        for (int k = 0; k < bins && n < count; k++) {
+            int i = order[k];
+            if (weight[i] <= 0) {
+                break;
+            }
+            int c = usable((int) Math.round(r[i] / weight[i]), (int) Math.round(g[i] / weight[i]), (int) Math.round(b[i] / weight[i]));
+            boolean near = false;
+            for (int j = 0; j < n; j++) {
+                if (distance(out[j], c) < 60) {
+                    near = true;
+                    break;
+                }
+            }
+            if (!near) {
+                out[n++] = c;
+            }
+        }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
     /** Moves a color to saturation >= 0.45 and brightness 0.5..0.92. */
     static int usable(int r, int g, int b) {
         float[] hsv = hsv(r, g, b);
@@ -102,5 +163,10 @@ public final class SofntCoverColor {
         else { rf = c; gf = 0; bf = x; }
         int R = Math.round((rf + m) * 255), G = Math.round((gf + m) * 255), B = Math.round((bf + m) * 255);
         return (R << 16) | (G << 8) | B;
+    }
+
+    /** fromHsv with the hue wrapped into 0..360 (for turning a hue by some degrees). */
+    static int fromHsl2(float h, float s, float v) {
+        return fromHsv(((h % 360f) + 360f) % 360f, s, v);
     }
 }

@@ -108,6 +108,19 @@ public class SofntMenuActivity extends BaseFragment implements NotificationCente
             presentFragment(new SofntMusicActivity());
             return;
         }
+        // FR-50: the theme screens are their own screens (SofntThemesActivity and what it opens)
+        if ("design_themes".equals(child.section)) {
+            presentFragment(new SofntThemesActivity());
+            return;
+        }
+        if ("design_wallpapers".equals(child.section)) {
+            presentFragment(new SofntThemeWallpaperActivity());
+            return;
+        }
+        if ("design_reactive".equals(child.section)) {
+            presentFragment(new SofntReactiveActivity());
+            return;
+        }
         if (child.children().isEmpty() && child.section != null) {
             presentFragment(new SofntSectionActivity(child.section));
         } else {

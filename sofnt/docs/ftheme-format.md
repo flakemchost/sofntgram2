@@ -83,3 +83,15 @@ minute, and when the track changes. There is no background service.
 interface (`Theme.getColor`).
 
 **Layers screen.** Design -> Themes -> "Build from layers": base file, up to 4 layers, then preview or save as `.ftheme`.
+
+## FR-50: what changed (format stays `formatVersion` 1; every addition is optional and an older reader skips it)
+
+* **Gradient** (`gradients[]`): radial gets `radius` (fraction of the longer side, 0.05..2, default 0.7), `centerX`, `centerY` (0..1, default 0.5).
+  The editor offers up to 4 stops (the format keeps 8). A radial gradient for `chat_wallpaper` is drawn into the wallpaper picture
+  (`SofntWallpaper`); linear gradients are drawn by Telegram from its own keys. Radial is refused for `chat_outBubble` (Telegram cannot draw it).
+* **Variant `wallpaperOptions`**: `{"mode": "image|gradient|default", "scale": 100..400, "offsetX": -100..100, "offsetY": -100..100, "dim": 0..80, "opacity": 10..100}`.
+  The picture in `files/wallpapers/` stays untouched; the app renders the options into the wallpaper that Telegram gets. No block, no change.
+* **Rule `enabled`** (written only when `false`): a switched-off rule is kept and skipped.
+* **`blocks/reactive.json`**: adds `intensity` 10..100 (default 100), `transitionSec` 0..10 (default 0), `pause` `hold|restore` (default `hold`).
+  Modes `mood` and `visualizer` now act (see `fr50-theme-editor.md`); an old file without the new keys reads with the defaults.
+* **Block `images` (v1)**: up to 8 pictures `files/images/<id>.<png|jpg|webp>`, each up to 8 MB, checked by content. A variant can take one as its wallpaper.

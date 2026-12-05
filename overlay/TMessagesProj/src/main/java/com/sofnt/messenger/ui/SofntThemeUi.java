@@ -96,7 +96,7 @@ public final class SofntThemeUi {
         f.startActivityForResult(intent, REQUEST_IMPORT);
     }
 
-    private interface ThemeDone {
+    interface ThemeDone {
         void done(SofntFTheme.Theme theme);
     }
 
@@ -105,7 +105,7 @@ public final class SofntThemeUi {
     }
 
     /** Reads a .ftheme or an .attheme off the UI thread; shows the error as a toast, calls done on the UI thread when it worked. */
-    private static void readTheme(BaseFragment f, Uri uri, ThemeDone done) {
+    static void readTheme(BaseFragment f, Uri uri, ThemeDone done) {
         final Context context = f.getParentActivity();
         if (context == null) {
             return;
@@ -151,7 +151,7 @@ public final class SofntThemeUi {
         });
     }
 
-    private static byte[] readAll(InputStream in) throws Exception {
+    static byte[] readAll(InputStream in) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[32 * 1024];
         long total = 0;
@@ -344,6 +344,29 @@ public final class SofntThemeUi {
             sb.append(key).append('=').append(Theme.getColor(i)).append('\n');
         }
         return sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /**
+     * FR-50: the theme that is on screen now as a theme of ours, for the editor to start from (UI thread). A theme from a file is read from its
+     * file, a built-in one from the colors as they are drawn. Null when that fails.
+     */
+    static SofntFTheme.Theme currentAsTheme() {
+        try {
+            File source = currentThemeFile();
+            Theme.ThemeInfo info = Theme.getCurrentTheme();
+            String name = info != null && info.getName() != null ? info.getName() : "Theme";
+            byte[] data;
+            if (source != null) {
+                try (InputStream in = new FileInputStream(source)) {
+                    data = readAll(in);
+                }
+            } else {
+                data = liveColors();
+            }
+            return SofntFTheme.fromAttheme(data, name).theme;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static void runExport(BaseFragment f, Uri uri) {

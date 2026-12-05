@@ -123,7 +123,7 @@ public class FThemeMusicTest {
         bo = new ByteArrayOutputStream();
         SofntFTheme.write(t, bo, 1L, "t");
         Theme vis = SofntFTheme.read(bo.toByteArray()).theme;
-        check(vis.reactive.mode.equals(Reactive.VISUALIZER) && !vis.reactive.active(), "reserved mode is kept and does not act");
+        check(vis.reactive.mode.equals(Reactive.VISUALIZER) && vis.reactive.active(), "visualizer mode is kept and acts since FR-50");
         Theme none = SofntThemeLogic.fromAccent("N", 0x2ECC71, "dark", false);
         bo = new ByteArrayOutputStream();
         SofntFTheme.write(none, bo, 1L, "t");

@@ -46,11 +46,13 @@ public final class SofntFTheme {
     public static final int THEME_BLOCK_VERSION = 1;
     public static final int WALLPAPERS_BLOCK_VERSION = 1;
     public static final int REACTIVE_BLOCK_VERSION = 1;
+    public static final int IMAGES_BLOCK_VERSION = 1;
 
     static final String MANIFEST = "manifest.json";
     static final String BLOCK_THEME = "blocks/theme.json";
     static final String BLOCK_REACTIVE = "blocks/reactive.json";
     static final String WALLPAPER_PREFIX = "files/wallpapers/";
+    static final String IMAGE_PREFIX = "files/images/";
     static final String END = "end.json";
 
     public static final int MAX_COLORS = 2000;
@@ -59,7 +61,9 @@ public final class SofntFTheme {
     public static final int MAX_RULES = 16;
     public static final int MAX_GRADIENTS = 16;
     public static final int MAX_STOPS = 8;
-    static final int MAX_ENTRIES = 24;
+    public static final int MAX_IMAGES = 6;
+    public static final long MAX_IMAGE_BYTES = 4L * 1024 * 1024;
+    static final int MAX_ENTRIES = 32;
     static final long MAX_JSON_BYTES = 2L * 1024 * 1024;
     public static final long MAX_WALLPAPER_BYTES = 8L * 1024 * 1024;
     static final String RESERVED_PREFIX = "sofnt";
@@ -84,7 +88,57 @@ public final class SofntFTheme {
         public String type = "linear";
         /** degrees, linear only */
         public int angle;
+        /** radial only (FR-50): radius as a fraction of the longer side (0.05..2), center as fractions of width/height (0..1) */
+        public float radius = 0.7f;
+        public float centerX = 0.5f;
+        public float centerY = 0.5f;
         public final List<Stop> stops = new ArrayList<>();
+    }
+
+    /**
+     * How the wallpaper of a variant is drawn (FR-50). The picture is rendered with these settings into the wallpaper that Telegram gets.
+     * mode: "image" (the picture of the variant), "gradient" (the gradient with target chat_wallpaper, linear or radial), "default" (no wallpaper of ours).
+     */
+    public static final class WallpaperOptions {
+        public static final String IMAGE = "image";
+        public static final String GRADIENT = "gradient";
+        public static final String DEFAULT = "default";
+        public String mode = IMAGE;
+        /** zoom in percent, 100..400 (100 = the picture covers the screen) */
+        public int scale = 100;
+        /** shift of the picture, -100..100 percent of the free space, 0 = centered */
+        public int offsetX;
+        public int offsetY;
+        /** darkening 0..80 percent */
+        public int dim;
+        /** opacity of the picture over the background color of the theme, 10..100 percent */
+        public int opacity = 100;
+
+        public boolean isDefaultLook() {
+            return IMAGE.equals(mode) && scale == 100 && offsetX == 0 && offsetY == 0 && dim == 0 && opacity == 100;
+        }
+
+        public void clamp() {
+            if (!IMAGE.equals(mode) && !GRADIENT.equals(mode) && !DEFAULT.equals(mode)) mode = IMAGE;
+            scale = SofntFTheme.clamp(scale, 100, 400);
+            offsetX = SofntFTheme.clamp(offsetX, -100, 100);
+            offsetY = SofntFTheme.clamp(offsetY, -100, 100);
+            dim = SofntFTheme.clamp(dim, 0, 80);
+            opacity = SofntFTheme.clamp(opacity, 10, 100);
+        }
+
+        public WallpaperOptions copy() {
+            WallpaperOptions c = new WallpaperOptions();
+            c.mode = mode; c.scale = scale; c.offsetX = offsetX; c.offsetY = offsetY; c.dim = dim; c.opacity = opacity;
+            return c;
+        }
+    }
+
+    /** An extra picture of the theme (FR-50): png, jpg or webp, up to 4 MiB. It can be made the wallpaper of a variant. */
+    public static final class Image {
+        public String id = "";
+        public byte[] data;
+        public String ext = "png";
     }
 
     /** One look of a theme. colors are explicit values; seed (accent, background, text) is turned into a full palette by SofntPalette. */
@@ -97,6 +151,8 @@ public final class SofntFTheme {
         public final List<Gradient> gradients = new ArrayList<>();
         public byte[] wallpaper;
         public String wallpaperExt;
+        /** null = the picture is used as it is (older files) */
+        public WallpaperOptions wallpaperOptions;
     }
 
     /** When to use a variant. Every condition that is set must match; the first rule that matches wins. */
@@ -107,6 +163,8 @@ public final class SofntFTheme {
         public Integer batteryBelow;
         public Integer hourFrom;
         public Integer hourTo;
+        /** FR-50: a switched-off rule stays in the list and is skipped. Only written to the file when false. */
+        public boolean enabled = true;
     }
 
     /**
@@ -122,9 +180,19 @@ public final class SofntFTheme {
         public String mode = STATIC;
         /** at most one change of colors per this many seconds, 5..600 */
         public int minIntervalSec = 20;
+        /** FR-50: how strongly the cover color replaces the accent of the theme, 10..100 percent */
+        public int intensity = 100;
+        /** FR-50: seconds of the smooth change from one color to the next, 0..10 (0 = at once) */
+        public int transitionSec = 0;
+        /** FR-50: what a pause does: "hold" keeps the colors, "restore" goes back to the colors of the theme */
+        public String pause = "hold";
 
         public boolean active() {
-            return COVER.equals(mode);
+            return COVER.equals(mode) || MOOD.equals(mode) || VISUALIZER.equals(mode);
+        }
+
+        public boolean restoreOnPause() {
+            return "restore".equals(pause);
         }
 
         public static boolean validMode(String m) {
@@ -140,6 +208,8 @@ public final class SofntFTheme {
         public final List<Rule> rules = new ArrayList<>();
         /** Music-reactive behaviour (FR-84); null when the theme has none. */
         public Reactive reactive;
+        /** FR-50: extra pictures (block "images") */
+        public final List<Image> images = new ArrayList<>();
 
         public Variant variant(String id) {
             for (Variant v : variants) {
@@ -207,6 +277,18 @@ public final class SofntFTheme {
                     o.put("wallpaper", true);
                     withWallpaper.add(v);
                 }
+                if (v.wallpaperOptions != null) {
+                    WallpaperOptions wo = v.wallpaperOptions.copy();
+                    wo.clamp();
+                    JSONObject w = new JSONObject();
+                    w.put("mode", wo.mode);
+                    w.put("scale", wo.scale);
+                    w.put("offsetX", wo.offsetX);
+                    w.put("offsetY", wo.offsetY);
+                    w.put("dim", wo.dim);
+                    w.put("opacity", wo.opacity);
+                    o.put("wallpaperOptions", w);
+                }
                 variants.put(o);
             }
             body.put("variants", variants);
@@ -223,6 +305,7 @@ public final class SofntFTheme {
                 if (r.batteryBelow != null) o.put("batteryBelow", r.batteryBelow.intValue());
                 if (r.hourFrom != null) o.put("hourFrom", r.hourFrom.intValue());
                 if (r.hourTo != null) o.put("hourTo", r.hourTo.intValue());
+                if (!r.enabled) o.put("enabled", false);
                 rules.put(o);
             }
             body.put("rules", rules);
@@ -241,6 +324,17 @@ public final class SofntFTheme {
             if (!withWallpaper.isEmpty()) {
                 blocks.put("wallpapers", WALLPAPERS_BLOCK_VERSION);
             }
+            List<Image> images = new ArrayList<>();
+            Set<String> imageIds = new HashSet<>();
+            for (Image im : theme.images) {
+                if (images.size() < MAX_IMAGES && validId(im.id) && im.data != null && im.data.length <= MAX_IMAGE_BYTES
+                        && imageExt(im.data) != null && imageIds.add(im.id)) {
+                    images.add(im);
+                }
+            }
+            if (!images.isEmpty()) {
+                blocks.put("images", IMAGES_BLOCK_VERSION);
+            }
             manifest.put("blocks", blocks);
 
             putText(zip, MANIFEST, manifest.toString());
@@ -249,10 +343,16 @@ public final class SofntFTheme {
                 JSONObject ro = new JSONObject();
                 ro.put("mode", Reactive.validMode(theme.reactive.mode) ? theme.reactive.mode : Reactive.STATIC);
                 ro.put("minIntervalSec", Math.max(5, Math.min(600, theme.reactive.minIntervalSec)));
+                ro.put("intensity", clamp(theme.reactive.intensity, 10, 100));
+                ro.put("transitionSec", clamp(theme.reactive.transitionSec, 0, 10));
+                ro.put("pause", "restore".equals(theme.reactive.pause) ? "restore" : "hold");
                 putText(zip, BLOCK_REACTIVE, ro.toString());
             }
             for (Variant v : withWallpaper) {
                 putBytes(zip, WALLPAPER_PREFIX + v.id + "." + imageExt(v.wallpaper), v.wallpaper);
+            }
+            for (Image im : images) {
+                putBytes(zip, IMAGE_PREFIX + im.id + "." + imageExt(im.data), im.data);
             }
             putText(zip, END, "{\"end\":true}");
             zip.finish();
@@ -278,6 +378,11 @@ public final class SofntFTheme {
         o.put("target", g.target);
         o.put("type", "radial".equals(g.type) ? "radial" : "linear");
         o.put("angle", g.angle);
+        if ("radial".equals(g.type)) {
+            o.put("radius", (double) Math.max(0.05f, Math.min(2f, g.radius)));
+            o.put("centerX", (double) Math.max(0f, Math.min(1f, g.centerX)));
+            o.put("centerY", (double) Math.max(0f, Math.min(1f, g.centerY)));
+        }
         JSONArray stops = new JSONArray();
         for (Stop s : g.stops) {
             JSONObject so = new JSONObject();
@@ -338,7 +443,8 @@ public final class SofntFTheme {
                             int v = blocks.optInt(b, 0);
                             boolean known = "theme".equals(b) && v <= THEME_BLOCK_VERSION
                                     || "wallpapers".equals(b) && v <= WALLPAPERS_BLOCK_VERSION
-                                    || "reactive".equals(b) && v <= REACTIVE_BLOCK_VERSION;
+                                    || "reactive".equals(b) && v <= REACTIVE_BLOCK_VERSION
+                                    || "images".equals(b) && v <= IMAGES_BLOCK_VERSION;
                             if (!known) {
                                 result.blocksSkipped++;
                             }
@@ -354,6 +460,9 @@ public final class SofntFTheme {
                     String mode = ro.optString("mode", Reactive.STATIC);
                     r.mode = Reactive.validMode(mode) ? mode : Reactive.STATIC;
                     r.minIntervalSec = Math.max(5, Math.min(600, ro.optInt("minIntervalSec", 20)));
+                    r.intensity = clamp(ro.optInt("intensity", 100), 10, 100);
+                    r.transitionSec = clamp(ro.optInt("transitionSec", 0), 0, 10);
+                    r.pause = "restore".equals(ro.optString("pause", "hold")) ? "restore" : "hold";
                     theme.reactive = r;
                 } else if (name.startsWith(WALLPAPER_PREFIX)) {
                     String file = name.substring(WALLPAPER_PREFIX.length());
@@ -361,6 +470,19 @@ public final class SofntFTheme {
                     byte[] data = readLimited(zip, MAX_WALLPAPER_BYTES);
                     if (dot > 0 && validId(file.substring(0, dot)) && imageExt(data) != null) {
                         wallpapers.put(file.substring(0, dot), data);
+                    } else {
+                        result.blocksSkipped++;
+                    }
+                } else if (name.startsWith(IMAGE_PREFIX)) {
+                    String file = name.substring(IMAGE_PREFIX.length());
+                    int dot = file.lastIndexOf('.');
+                    byte[] data = readLimited(zip, MAX_IMAGE_BYTES);
+                    if (dot > 0 && validId(file.substring(0, dot)) && imageExt(data) != null && theme.images.size() < MAX_IMAGES) {
+                        Image im = new Image();
+                        im.id = file.substring(0, dot);
+                        im.data = data;
+                        im.ext = imageExt(data);
+                        theme.images.add(im);
                     } else {
                         result.blocksSkipped++;
                     }
@@ -436,6 +558,18 @@ public final class SofntFTheme {
             if (colorsTotal > MAX_COLORS) {
                 throw new FThemeException("too_big");
             }
+            JSONObject wo = o.optJSONObject("wallpaperOptions");
+            if (wo != null) {
+                WallpaperOptions w = new WallpaperOptions();
+                w.mode = wo.optString("mode", WallpaperOptions.IMAGE);
+                w.scale = wo.optInt("scale", 100);
+                w.offsetX = wo.optInt("offsetX", 0);
+                w.offsetY = wo.optInt("offsetY", 0);
+                w.dim = wo.optInt("dim", 0);
+                w.opacity = wo.optInt("opacity", 100);
+                w.clamp();
+                v.wallpaperOptions = w;
+            }
             JSONArray gs = o.optJSONArray("gradients");
             if (gs != null) {
                 for (int g = 0; g < gs.length(); g++) {
@@ -461,6 +595,7 @@ public final class SofntFTheme {
                 Rule r = new Rule();
                 r.use = use;
                 if (o.has("systemDark")) r.systemDark = o.optBoolean("systemDark");
+                if (o.has("enabled")) r.enabled = o.optBoolean("enabled", true);
                 if (o.has("batterySaver")) r.batterySaver = o.optBoolean("batterySaver");
                 if (o.has("batteryBelow")) r.batteryBelow = clamp(o.optInt("batteryBelow"), 0, 100);
                 if (o.has("hourFrom")) r.hourFrom = clamp(o.optInt("hourFrom"), 0, 23);
@@ -507,6 +642,9 @@ public final class SofntFTheme {
         }
         g.type = "radial".equals(o.optString("type")) ? "radial" : "linear";
         g.angle = ((o.optInt("angle", 0) % 360) + 360) % 360;
+        g.radius = (float) Math.max(0.05, Math.min(2.0, o.optDouble("radius", 0.7)));
+        g.centerX = (float) Math.max(0.0, Math.min(1.0, o.optDouble("centerX", 0.5)));
+        g.centerY = (float) Math.max(0.0, Math.min(1.0, o.optDouble("centerY", 0.5)));
         JSONArray stops = o.optJSONArray("stops");
         if (stops == null || stops.length() < 2 || stops.length() > MAX_STOPS) {
             return null;
@@ -552,14 +690,37 @@ public final class SofntFTheme {
      * draw itself (the chat wallpaper, outgoing bubbles) are turned into its own keys, see applyGradients.
      */
     public static byte[] toAttheme(Variant v, boolean darkUnderlay) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        StringBuilder sb = new StringBuilder();
+        return toAttheme(v, darkUnderlay, null);
+    }
+
+    /**
+     * The final colors of a variant as Telegram gets them: dark underlay (dark and AMOLED), palette, explicit colors, gradient keys.
+     * Reserved keys are not removed here. The preview screen of the editor draws from this map, so what is shown is what is applied.
+     */
+    public static Map<String, Integer> resolveFull(Variant v, boolean darkUnderlay) {
         Map<String, Integer> all = new LinkedHashMap<>();
         if (darkUnderlay && (DARK.equals(v.mode) || AMOLED.equals(v.mode))) {
             all.putAll(SofntDarkBase.colors());
         }
         all.putAll(resolve(v));
         applyGradients(all, v);
+        return all;
+    }
+
+    /** The wallpaper bytes that go with a variant: the baked one (rendered with WallpaperOptions) if given, else the picture itself; none in mode "default". */
+    static byte[] effectiveWallpaper(Variant v, byte[] baked) {
+        if (v.wallpaperOptions != null && !WallpaperOptions.IMAGE.equals(v.wallpaperOptions.mode) && baked == null) {
+            return null;
+        }
+        byte[] w = baked != null ? baked : v.wallpaper;
+        return w != null && w.length > 0 && imageExt(w) != null ? w : null;
+    }
+
+    /** Same, with a wallpaper already rendered by the Android layer (zoom, shift, dimming, opacity, radial gradient). */
+    public static byte[] toAttheme(Variant v, boolean darkUnderlay, byte[] bakedWallpaper) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        StringBuilder sb = new StringBuilder();
+        Map<String, Integer> all = resolveFull(v, darkUnderlay);
         for (Map.Entry<String, Integer> e : all.entrySet()) {
             if (validKey(e.getKey()) && !e.getKey().startsWith(RESERVED_PREFIX)) {
                 sb.append(e.getKey()).append('=').append(e.getValue().intValue()).append('\n');
@@ -567,11 +728,12 @@ public final class SofntFTheme {
         }
         byte[] text = sb.toString().getBytes(StandardCharsets.UTF_8);
         out.write(text, 0, text.length);
-        if (v.wallpaper != null && v.wallpaper.length > 0 && imageExt(v.wallpaper) != null) {
+        byte[] wp = effectiveWallpaper(v, bakedWallpaper);
+        if (wp != null) {
             byte[] start = "WPS\n".getBytes(StandardCharsets.US_ASCII);
             byte[] end = "\nWPE\n".getBytes(StandardCharsets.US_ASCII);
             out.write(start, 0, start.length);
-            out.write(v.wallpaper, 0, v.wallpaper.length);
+            out.write(wp, 0, wp.length);
             out.write(end, 0, end.length);
         }
         return out.toByteArray();
@@ -750,7 +912,7 @@ public final class SofntFTheme {
         return out.isEmpty() ? fallback : out;
     }
 
-    private static int clamp(int v, int lo, int hi) {
+    static int clamp(int v, int lo, int hi) {
         return Math.max(lo, Math.min(hi, v));
     }
 

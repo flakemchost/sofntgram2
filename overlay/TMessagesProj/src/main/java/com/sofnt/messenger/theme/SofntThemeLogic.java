@@ -19,17 +19,37 @@ public final class SofntThemeLogic {
      * (dark or AMOLED for a dark system, light for a light one); otherwise the first variant.
      */
     public static SofntFTheme.Variant pick(SofntFTheme.Theme theme, Context c) {
+        return pickWithRule(theme, c).variant;
+    }
+
+    /** The choice and the rule that made it (FR-50: the screen shows which rule fired last). */
+    public static final class Pick {
+        public SofntFTheme.Variant variant;
+        /** index in theme.rules, or -1 when no rule matched and the fallback chose */
+        public int ruleIndex = -1;
+    }
+
+    public static Pick pickWithRule(SofntFTheme.Theme theme, Context c) {
+        Pick pick = new Pick();
         if (theme.variants.isEmpty()) {
-            return null;
+            return pick;
         }
-        for (SofntFTheme.Rule r : theme.rules) {
-            if (matches(r, c)) {
+        for (int i = 0; i < theme.rules.size(); i++) {
+            SofntFTheme.Rule r = theme.rules.get(i);
+            if (r.enabled && matches(r, c)) {
                 SofntFTheme.Variant v = theme.variant(r.use);
                 if (v != null) {
-                    return v;
+                    pick.variant = v;
+                    pick.ruleIndex = i;
+                    return pick;
                 }
             }
         }
+        pick.variant = fallback(theme, c);
+        return pick;
+    }
+
+    private static SofntFTheme.Variant fallback(SofntFTheme.Theme theme, Context c) {
         for (SofntFTheme.Variant v : theme.variants) {
             boolean isDark = !SofntFTheme.LIGHT.equals(v.mode);
             if (isDark == c.systemDark) {
@@ -65,9 +85,16 @@ public final class SofntThemeLogic {
         }
         out.rules.addAll(base.rules);
         out.reactive = base.reactive;
+        out.images.addAll(base.images);
         for (SofntFTheme.Theme o : overlays) {
             if (o.reactive != null) {
                 out.reactive = o.reactive;
+            }
+            for (SofntFTheme.Image im : o.images) {
+                out.images.removeIf(x -> x.id.equals(im.id));
+                if (out.images.size() < SofntFTheme.MAX_IMAGES) {
+                    out.images.add(im);
+                }
             }
             for (SofntFTheme.Variant ov : o.variants) {
                 SofntFTheme.Variant target = out.variant(ov.id);
@@ -87,6 +114,9 @@ public final class SofntThemeLogic {
                     target.wallpaper = ov.wallpaper;
                     target.wallpaperExt = ov.wallpaperExt;
                 }
+                if (ov.wallpaperOptions != null) {
+                    target.wallpaperOptions = ov.wallpaperOptions.copy();
+                }
             }
         }
         return out;
@@ -102,6 +132,7 @@ public final class SofntThemeLogic {
         c.gradients.addAll(v.gradients);
         c.wallpaper = v.wallpaper;
         c.wallpaperExt = v.wallpaperExt;
+        c.wallpaperOptions = v.wallpaperOptions == null ? null : v.wallpaperOptions.copy();
         return c;
     }
 
