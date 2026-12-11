@@ -1,0 +1,809 @@
+{
+ "version": 1,
+ "coordinates": "viewBox units; nineSlice insets are fixed corners, edges stretch on one axis; scale all by --s",
+ "palette": [
+  "#6366f1",
+  "#ef4444",
+  "#f59e0b",
+  "#10b981",
+  "#8b5cf6",
+  "#ec4899",
+  "#14b8a6",
+  "#64748b",
+  "#fde047",
+  "#f5f5f4",
+  "#111827",
+  "#22d3ee"
+ ],
+ "defaultText": {
+  "dark": "#14110d",
+  "light": "#ffffff",
+  "rule": "relative luminance of bubble color > 0.35 -> dark text"
+ },
+ "styles": {
+  "3d": {
+   "id": "3d",
+   "name": "3D",
+   "viewBox": {
+    "width": 140,
+    "height": 120
+   },
+   "nineSlice": {
+    "left": 36,
+    "top": 36,
+    "right": 36,
+    "bottom": 48
+   },
+   "contentInsets": {
+    "left": 24,
+    "top": 22,
+    "right": 24,
+    "bottom": 30
+   },
+   "minSize": {
+    "width": 120,
+    "height": 96,
+    "source": "default"
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "cssVars",
+    "svgFilter",
+    "clipPath",
+    "use"
+   ],
+   "cssVars": [
+    "--em-depth",
+    "--em-grain",
+    "--em-h",
+    "--em-v"
+   ],
+   "animation": null,
+   "colorNotes": {
+    "tones": {
+     "light": {
+      "saturation": -0.22,
+      "brightness": 0.45
+     },
+     "dark": {
+      "saturation": 0.25,
+      "brightness": -0.5
+     },
+     "range": [
+      -0.9,
+      0.9
+     ],
+     "apply": "filters #em-*-hi / #em-*-lo (data-tone): saturate = 1 + saturation; brightness > 0 mixes toward white (slope 1-b, intercept b), brightness < 0 multiplies toward black (slope 1+b)"
+    },
+    "color": {
+     "source": "currentColor",
+     "single": true,
+     "derivedTones": "saturation and brightness shifts only, hue unchanged"
+    }
+   }
+  },
+  "blueprint": {
+   "id": "blueprint",
+   "name": "Blueprint",
+   "viewBox": {
+    "width": 160,
+    "height": 128
+   },
+   "nineSlice": {
+    "left": 56,
+    "top": 40,
+    "right": 48,
+    "bottom": 48
+   },
+   "contentInsets": {
+    "left": 24,
+    "top": 22,
+    "right": 24,
+    "bottom": 44
+   },
+   "minSize": {
+    "width": 120,
+    "height": 96
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "colorMix",
+    "clipPath"
+   ],
+   "cssVars": [],
+   "animation": null,
+   "colorNotes": {
+    "color": {
+     "source": "currentColor",
+     "tones": {
+      "field": "currentColor 88% + black 12%",
+      "contour": "currentColor 58% + black 42%",
+      "line": "currentColor 50% + white 50%"
+     },
+     "fallback": "currentColor (без производных тонов)"
+    }
+   }
+  },
+  "clay": {
+   "id": "clay",
+   "name": "Clay",
+   "viewBox": {
+    "width": 200,
+    "height": 150
+   },
+   "nineSlice": {
+    "left": 64,
+    "top": 40,
+    "right": 40,
+    "bottom": 56
+   },
+   "contentInsets": {
+    "left": 24,
+    "top": 22,
+    "right": 24,
+    "bottom": 44
+   },
+   "minSize": {
+    "width": 120,
+    "height": 96
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "hslRelative",
+    "clipPath"
+   ],
+   "cssVars": [],
+   "animation": null,
+   "colorNotes": {
+    "tones": {
+     "note": "hue is kept; only saturation and lightness shift, via CSS relative colors of currentColor",
+     "dark1": "hsl(from currentColor h calc(s*1.1) calc(l*.78))",
+     "dark2": "hsl(from currentColor h calc(s*1.18) calc(l*.58))",
+     "light1": "hsl(from currentColor h calc(s*.94) calc(l + (100 - l)*.3))",
+     "light2": "hsl(from currentColor h calc(s*.85) calc(l + (100 - l)*.58))",
+     "fallback": "renderers without relative colors draw the layers in plain currentColor (flat but correct)"
+    },
+    "color": "currentColor"
+   }
+  },
+  "drawed": {
+   "id": "drawed",
+   "name": "Drawed",
+   "viewBox": {
+    "width": 160,
+    "height": 112
+   },
+   "nineSlice": {
+    "left": 22,
+    "top": 18,
+    "right": 30,
+    "bottom": 18
+   },
+   "contentInsets": {
+    "left": 16,
+    "top": 10,
+    "right": 26,
+    "bottom": 10
+   },
+   "minSize": {
+    "width": 60,
+    "height": 40
+   },
+   "tail": {
+    "nativeSide": "right",
+    "mirrorIncoming": true,
+    "mirrorOutgoing": false
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [],
+   "cssVars": [],
+   "animation": null,
+   "colorNotes": {
+    "color": {
+     "param": "color",
+     "default": "#E58A55"
+    }
+   }
+  },
+  "glass": {
+   "id": "glass",
+   "name": "Glass",
+   "viewBox": {
+    "width": 128,
+    "height": 88
+   },
+   "nineSlice": {
+    "left": 24,
+    "top": 24,
+    "right": 24,
+    "bottom": 32
+   },
+   "contentInsets": {
+    "left": 16,
+    "top": 12,
+    "right": 20,
+    "bottom": 22
+   },
+   "minSize": {
+    "width": 120,
+    "height": 96,
+    "source": "default"
+   },
+   "tail": {
+    "nativeSide": "right",
+    "mirrorIncoming": true,
+    "mirrorOutgoing": false
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "gradient",
+    "clipPath"
+   ],
+   "cssVars": [],
+   "animation": null,
+   "colorNotes": {
+    "color": "currentColor"
+   }
+  },
+  "glitch": {
+   "id": "glitch",
+   "name": "Glitch",
+   "viewBox": {
+    "width": 168,
+    "height": 122
+   },
+   "nineSlice": {
+    "left": 62,
+    "top": 34,
+    "right": 42,
+    "bottom": 56
+   },
+   "contentInsets": {
+    "left": 24,
+    "top": 22,
+    "right": 24,
+    "bottom": 44
+   },
+   "minSize": {
+    "width": 120,
+    "height": 96
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "cssVars",
+    "oklchRelative",
+    "clipPath",
+    "transformCss"
+   ],
+   "cssVars": [
+    "--gl-1",
+    "--gl-2",
+    "--gl-3",
+    "--gl-b"
+   ],
+   "animation": {
+    "name": "glitch-breath",
+    "periodMs": 7200,
+    "tickMs": 50,
+    "reducedMotion": "static",
+    "note": "Переменные пишутся хостом на корень пузыря (CSS custom properties) и наследуются слоями; без них слои статичны. Фаза у каждого пузыря своя.",
+    "vars": {
+     "--gl-b": {
+      "mode": "smooth",
+      "unit": "доля 0..1",
+      "drives": "дрейф и прозрачность дублей контура, внутреннего волоска, текстуры и декора",
+      "keys": [
+       [
+        0,
+        0
+       ],
+       [
+        0.5,
+        1
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     "--gl-1": {
+      "mode": "step",
+      "unit": "ед. viewBox (по X)",
+      "drives": "сегмент слева, полосы текстуры",
+      "keys": [
+       [
+        0,
+        0
+       ],
+       [
+        0.18,
+        1
+       ],
+       [
+        0.186,
+        -0.6
+       ],
+       [
+        0.196,
+        0
+       ],
+       [
+        0.62,
+        -1.2
+       ],
+       [
+        0.628,
+        0.5
+       ],
+       [
+        0.64,
+        0
+       ]
+      ]
+     },
+     "--gl-2": {
+      "mode": "step",
+      "unit": "ед. viewBox (по X)",
+      "drives": "сегмент справа, декор сверху и по бокам",
+      "keys": [
+       [
+        0,
+        0
+       ],
+       [
+        0.31,
+        1.2
+       ],
+       [
+        0.318,
+        -0.7
+       ],
+       [
+        0.326,
+        0
+       ],
+       [
+        0.83,
+        0.9
+       ],
+       [
+        0.838,
+        0
+       ]
+      ]
+     },
+     "--gl-3": {
+      "mode": "step",
+      "unit": "ед. viewBox (по X)",
+      "drives": "призрачные отрезки, пиксели, декор снизу и у хвоста",
+      "keys": [
+       [
+        0,
+        0
+       ],
+       [
+        0.47,
+        -1
+       ],
+       [
+        0.476,
+        0.6
+       ],
+       [
+        0.486,
+        0
+       ],
+       [
+        0.93,
+        1.1
+       ],
+       [
+        0.94,
+        0
+       ]
+      ]
+     }
+    }
+   },
+   "colorNotes": {
+    "color": {
+     "mode": "currentColor",
+     "single": true,
+     "rule": "Единственный источник цвета — currentColor. Допустимы производные тона того же оттенка (hue не меняется): светлее/темнее через oklch(from currentColor …); в атрибутах оставлен fallback currentColor. Цвет текста выбирает хост по яркости цвета пузыря.",
+     "tones": {
+      "texture": "контрастный тон внутри заливки (l±0.2)",
+      "innerHairline": "l±0.3, chroma×0.9",
+      "echoGhostDecor": "только очень тёмные цвета светлеют на ≤0.28, остальные = currentColor"
+     }
+    }
+   }
+  },
+  "halftone": {
+   "id": "halftone",
+   "name": "Halftone",
+   "viewBox": {
+    "width": 240,
+    "height": 120
+   },
+   "nineSlice": {
+    "left": 52,
+    "top": 30,
+    "right": 52,
+    "bottom": 40
+   },
+   "contentInsets": {
+    "left": 22,
+    "top": 14,
+    "right": 22,
+    "bottom": 30
+   },
+   "minSize": {
+    "width": 104,
+    "height": 70
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "mask",
+    "pattern",
+    "gradient",
+    "dasharray"
+   ],
+   "cssVars": [],
+   "animation": null,
+   "colorNotes": {
+    "color": "currentColor"
+   }
+  },
+  "neon": {
+   "id": "neon",
+   "name": "Neon",
+   "viewBox": {
+    "width": 200,
+    "height": 134
+   },
+   "nineSlice": {
+    "left": 48,
+    "top": 36,
+    "right": 48,
+    "bottom": 60
+   },
+   "contentInsets": {
+    "left": 28,
+    "top": 26,
+    "right": 28,
+    "bottom": 46
+   },
+   "minSize": {
+    "width": 120,
+    "height": 96,
+    "source": "default"
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "colorMix",
+    "use",
+    "dasharray",
+    "embeddedStyle"
+   ],
+   "cssVars": [],
+   "animation": null,
+   "colorNotes": {
+    "color": {
+     "mode": "currentColor",
+     "derivedTones": "optional via color-mix (lighter/darker), falls back to currentColor"
+    }
+   }
+  },
+  "origami": {
+   "id": "origami",
+   "name": "Origami",
+   "viewBox": {
+    "width": 180,
+    "height": 130
+   },
+   "nineSlice": {
+    "left": 44,
+    "top": 40,
+    "right": 44,
+    "bottom": 50
+   },
+   "contentInsets": {
+    "left": 26,
+    "top": 24,
+    "right": 26,
+    "bottom": 50
+   },
+   "minSize": {
+    "width": 120,
+    "height": 96
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "cssVars",
+    "gradient",
+    "clipPath"
+   ],
+   "cssVars": [
+    "--tone-back",
+    "--tone-backShade",
+    "--tone-deep",
+    "--tone-hi",
+    "--tone-lo"
+   ],
+   "animation": null,
+   "colorNotes": {
+    "tones": {
+     "hi": {
+      "saturation": -0.04,
+      "lightness": 0.08
+     },
+     "lo": {
+      "saturation": 0.0,
+      "lightness": -0.08
+     },
+     "deep": {
+      "saturation": 0.02,
+      "lightness": -0.15
+     },
+     "back": {
+      "saturation": -0.16,
+      "lightness": 0.17
+     },
+     "backShade": {
+      "saturation": -0.12,
+      "lightness": 0.08
+     }
+    },
+    "color": {
+     "mode": "currentColor",
+     "extraColors": false,
+     "layering": "opacity + tones derived from currentColor (hue unchanged)"
+    }
+   }
+  },
+  "pixelate": {
+   "id": "pixelate",
+   "name": "Pixelate",
+   "viewBox": {
+    "width": 144,
+    "height": 96
+   },
+   "nineSlice": {
+    "left": 48,
+    "top": 24,
+    "right": 48,
+    "bottom": 40
+   },
+   "contentInsets": {
+    "left": 16,
+    "top": 16,
+    "right": 16,
+    "bottom": 32
+   },
+   "minSize": {
+    "width": 96,
+    "height": 64
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "pattern"
+   ],
+   "cssVars": [],
+   "animation": null,
+   "colorNotes": {
+    "color": {
+     "source": "CSS color / currentColor",
+     "extraColors": false,
+     "note": "Only opacity builds hierarchy; text colour is set by host"
+    }
+   }
+  },
+  "tape": {
+   "id": "tape",
+   "name": "Tape",
+   "viewBox": {
+    "width": 240,
+    "height": 124
+   },
+   "nineSlice": {
+    "left": 60,
+    "top": 34,
+    "right": 44,
+    "bottom": 60
+   },
+   "contentInsets": {
+    "left": 24,
+    "top": 22,
+    "right": 24,
+    "bottom": 42
+   },
+   "minSize": {
+    "width": 120,
+    "height": 96,
+    "source": "default"
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "oklchRelative",
+    "svgFilter",
+    "feTurbulence",
+    "clipPath"
+   ],
+   "cssVars": [],
+   "animation": null,
+   "colorNotes": {
+    "color": {
+     "mode": "currentColor",
+     "independentColors": false,
+     "rule": "Один currentColor управляет всем. Тени, заломы, края и текстура — тот же цвет с разными opacity. Никаких отдельных цветов.",
+     "derivedTones": {
+      "note": "Единственное исключение по яркости — скотч: его тон вычисляется из того же currentColor (oklch relative color), поэтому независимого цвета нет. Светлый пузырь (l >= 0.6) -> скотч темнее, тёмный -> светлее. Запасной вариант без поддержки relative color — currentColor с opacity.",
+      "tape": {
+       "lightnessShift": 0.22,
+       "chromaScale": 1.1,
+       "hue": "same",
+       "opacity": 0.96,
+       "lightnessThreshold": 0.6
+      },
+      "edge": {
+       "lightnessShift": 0.34,
+       "chromaScale": 1.2,
+       "hue": "same",
+       "opacity": 0.9
+      },
+      "sheen": {
+       "lightnessShift": "tape + 0.12 (lighter)",
+       "chromaScale": 1.0,
+       "hue": "same",
+       "opacity": 0.5
+      }
+     }
+    }
+   }
+  },
+  "torn": {
+   "id": "torn",
+   "name": "Torn",
+   "viewBox": {
+    "width": 186,
+    "height": 96
+   },
+   "nineSlice": {
+    "left": 60,
+    "top": 26,
+    "right": 30,
+    "bottom": 40
+   },
+   "contentInsets": {
+    "left": 26,
+    "top": 26,
+    "right": 26,
+    "bottom": 38
+   },
+   "minSize": {
+    "width": 150,
+    "height": 84
+   },
+   "tail": {
+    "nativeSide": "left",
+    "mirrorIncoming": false,
+    "mirrorOutgoing": true
+   },
+   "layers": [
+    "shape",
+    "texture",
+    "outline",
+    "decorations"
+   ],
+   "requires": [
+    "use"
+   ],
+   "cssVars": [],
+   "animation": null,
+   "colorNotes": {
+    "color": "currentColor"
+   }
+  }
+ }
+}

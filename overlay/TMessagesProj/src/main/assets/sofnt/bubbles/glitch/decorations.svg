@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 122" width="168" height="122" color="currentColor">
+<title>Glitch · decorations</title>
+<g fill="currentColor" style="fill:oklch(from currentColor calc(l + 0.28 * clamp(0, (0.3 - l) * 10, 1)) c h)">
+<g style="transform:translateX(calc(var(--gl-2,0)*1px));opacity:calc(.58 + var(--gl-b,0)*.12)">
+<rect x="38" y="2.2" width="9" height="0.9"/>
+<rect x="50" y="2.2" width="3" height="0.9"/>
+<rect x="162.6" y="11.6" width="1.8" height="1.8"/>
+<rect x="164.4" y="14.8" width="1.2" height="1.2"/>
+<rect x="2.2" y="48" width="0.9" height="9"/>
+</g>
+<g style="transform:translateX(calc(var(--gl-3,0)*-1px));opacity:calc(.5 + var(--gl-b,0)*.12)">
+<rect x="80" y="97.4" width="15" height="0.9"/>
+<rect x="99" y="97.4" width="4.5" height="0.9"/>
+<rect x="133.8" y="96.6" width="1.8" height="1.8"/>
+<rect x="137.2" y="96.6" width="1.8" height="1.8"/>
+<rect x="139" y="99.4" width="1.2" height="1.2"/>
+<rect x="22" y="112.4" width="1.8" height="1.8"/>
+<rect x="26" y="109.6" width="1.2" height="1.2"/>
+<rect x="14" y="114.4" width="0.9" height="0.9"/>
+</g>
+</g>
+</svg>

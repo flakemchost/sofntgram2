@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 130" width="180" height="130">
+<polyline points="26,0.6 156,0.6" fill="none" style="stroke:var(--tone-hi,currentColor);stroke-opacity:0.8;stroke-width:1.2;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="0.6,27 0.6,94" fill="none" style="stroke:var(--tone-hi,currentColor);stroke-opacity:0.55;stroke-width:1.2;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="178.6,28 178.6,91" fill="none" style="stroke:var(--tone-deep,currentColor);stroke-opacity:0.4;stroke-width:1.1;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="179.65,28 179.65,91" fill="none" style="stroke:var(--tone-back,currentColor);stroke-opacity:0.45;stroke-width:0.7;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="40,106.6 162,106.6" fill="none" style="stroke:var(--tone-deep,currentColor);stroke-opacity:0.45;stroke-width:1.1;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="40,107.65 162,107.65" fill="none" style="stroke:var(--tone-back,currentColor);stroke-opacity:0.5;stroke-width:0.7;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="157.6,0.4 179.6,22.4" fill="none" style="stroke:var(--tone-hi,currentColor);stroke-opacity:0.4;stroke-width:1;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="179.6,91.6 163.6,107.6" fill="none" style="stroke:var(--tone-back,currentColor);stroke-opacity:0.6;stroke-width:0.8;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="0.4,22.4 22.4,0.4" fill="none" style="stroke:var(--tone-back,currentColor);stroke-opacity:0.8;stroke-width:0.9;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="35,107.6 1,128.8" fill="none" style="stroke:var(--tone-deep,currentColor);stroke-opacity:0.4;stroke-width:1;stroke-linejoin:miter;stroke-linecap:butt;"/>
+<polyline points="0.6,97 0.6,128" fill="none" style="stroke:var(--tone-back,currentColor);stroke-opacity:0.6;stroke-width:0.8;stroke-linejoin:miter;stroke-linecap:butt;"/>
+</svg>

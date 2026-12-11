@@ -671,3 +671,16 @@
     <string name="SofntThWpSourceImage">Картинка</string>
     <string name="SofntThWpSourceStandard">Стандартные</string>
     <string name="SofntThYandex">Яндекс Музыка</string>
+    <string name="SofntBubbleStyle">Стиль</string>
+    <string name="SofntBubbleDefault">Telegram (стандартные)</string>
+    <string name="SofntBubbleColors">Цвета</string>
+    <string name="SofntBubbleIn">Входящие сообщения</string>
+    <string name="SofntBubbleOut">Исходящие сообщения</string>
+    <string name="SofntBubbleFromTheme">Из темы</string>
+    <string name="SofntBubbleColorsInfo">Стиль берёт цвет пузыря из темы или тот, что выбран здесь. Цвет текста берётся из темы.</string>
+    <string name="SofntBubbleContrast">Цвет текста темы плохо читается на выбранном цвете пузыря. Выберите другой цвет или другую тему.</string>
+    <string name="SofntBubbleSize">Размер стиля</string>
+    <string name="SofntBubbleSizeInfo">Масштабирует рисунок пузыря (углы, хвостик, украшения). Текст не меняется.</string>
+    <string name="SofntBubbleNoNative">Графической библиотеки для стилей пузырей нет в этой сборке, поэтому используются стандартные пузыри.</string>
+    <string name="SofntBubbleSampleIn">Как там погода?</string>
+    <string name="SofntBubbleSampleOut">Теперь выглядит отлично</string>

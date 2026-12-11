@@ -68,6 +68,7 @@ jobs:
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_theme.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_music.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_editor.sh
+          sh sofnt/tests/run_bubbles.sh
 
       - name: Android SDK (versions that exteraGram needs)
         run: |
@@ -144,6 +145,27 @@ jobs:
             }
           }
           GRADLE
+
+      # FR-22: resvg (Rust) draws the bubble styles. If this step fails, the app still builds: it just has no styles.
+      - name: Rust toolchain (resvg for bubble styles)
+        continue-on-error: true
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: cargo-ndk
+        continue-on-error: true
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: build libsofntresvg.so
+        continue-on-error: true
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          cd sofnt/resvg-jni
+          cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/eg/TMessagesProj/jniLibs" build --release
+          ls -la "$GITHUB_WORKSPACE/eg/TMessagesProj/jniLibs/arm64-v8a" || true
 
       - name: build
         working-directory: eg

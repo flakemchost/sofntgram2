@@ -1,0 +1,32 @@
+{
+ "en": {
+  "SofntBubbleStyle": "Style",
+  "SofntBubbleDefault": "Telegram (standard)",
+  "SofntBubbleColors": "Colors",
+  "SofntBubbleIn": "Incoming messages",
+  "SofntBubbleOut": "Outgoing messages",
+  "SofntBubbleFromTheme": "From the theme",
+  "SofntBubbleColorsInfo": "A style takes the bubble color from the theme or from the color you pick here. The text color comes from the theme.",
+  "SofntBubbleContrast": "The text color of the theme is hard to read on the chosen bubble color. Pick another color or another theme.",
+  "SofntBubbleSize": "Size of the style",
+  "SofntBubbleSizeInfo": "Scales the bubble drawing (corners, tail, decorations). The text does not change.",
+  "SofntBubbleNoNative": "The graphics library for bubble styles is not in this build, so the standard bubbles are used.",
+  "SofntBubbleSampleIn": "How is the weather?",
+  "SofntBubbleSampleOut": "Looks great now"
+ },
+ "ru": {
+  "SofntBubbleStyle": "Стиль",
+  "SofntBubbleDefault": "Telegram (стандартные)",
+  "SofntBubbleColors": "Цвета",
+  "SofntBubbleIn": "Входящие сообщения",
+  "SofntBubbleOut": "Исходящие сообщения",
+  "SofntBubbleFromTheme": "Из темы",
+  "SofntBubbleColorsInfo": "Стиль берёт цвет пузыря из темы или тот, что выбран здесь. Цвет текста берётся из темы.",
+  "SofntBubbleContrast": "Цвет текста темы плохо читается на выбранном цвете пузыря. Выберите другой цвет или другую тему.",
+  "SofntBubbleSize": "Размер стиля",
+  "SofntBubbleSizeInfo": "Масштабирует рисунок пузыря (углы, хвостик, украшения). Текст не меняется.",
+  "SofntBubbleNoNative": "Графической библиотеки для стилей пузырей нет в этой сборке, поэтому используются стандартные пузыри.",
+  "SofntBubbleSampleIn": "Как там погода?",
+  "SofntBubbleSampleOut": "Теперь выглядит отлично"
+ }
+}

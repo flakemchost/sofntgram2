@@ -35,7 +35,7 @@ public final class SofntMenuTree {
         categories.add(cat("design", "sofnt_cat_design",
                 sub("design.themes", "design_themes"),
                 sub("design.fonts", null),
-                sub("design.bubbles", null),
+                sub("design.bubbles", "design_bubbles"),
                 sub("design.animations", null),
                 sub("design.wallpapers", "design_wallpapers"),
                 sub("design.sidebar", null),

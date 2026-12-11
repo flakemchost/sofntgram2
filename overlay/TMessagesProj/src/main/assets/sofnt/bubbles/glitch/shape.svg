@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 122" width="168" height="122" color="currentColor">
+<title>Glitch · shape</title>
+<g id="glitch-shape" fill="currentColor">
+<path opacity=".15" transform="translate(1.6 2)" d="M21 9 H49.4 V13.5 H50.6 V9 H133 V11 H141 V9 H147 A11 11 0 0 1 158 20 V69 H156 V74 H158 V77 A11 11 0 0 1 147 88 H42 L23.4 99 H21.2 L6 109 L10 76 V73 H12 V67.5 H10 V20 A11 11 0 0 1 21 9 Z"/>
+<g opacity=".82">
+<path d="M21 9 H49.4 V13.5 H50.6 V9 H133 V11 H141 V9 H147 A11 11 0 0 1 158 20 V69 H156 V74 H158 V77 A11 11 0 0 1 147 88 H42 L23.4 99 H21.2 L6 109 L10 76 V73 H12 V67.5 H10 V20 A11 11 0 0 1 21 9 Z"/>
+<rect x="30" y="7" width="14" height="3.5"/>
+<rect x="131" y="87" width="10" height="3"/>
+<rect x="7.6" y="23" width="4.4" height="7" style="transform:translateX(calc(var(--gl-1,0)*1px))"/>
+<rect x="156" y="24" width="4.6" height="5" style="transform:translateX(calc(var(--gl-2,0)*1px))"/>
+</g>
+</g>
+</svg>

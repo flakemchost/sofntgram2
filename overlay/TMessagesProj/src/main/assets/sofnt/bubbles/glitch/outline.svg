@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 122" width="168" height="122" color="currentColor">
+<title>Glitch · outline</title>
+<g fill="none" stroke="currentColor">
+<g stroke-width=".7" style="stroke:oklch(from currentColor calc(l + 0.3 - 0.6 * round(l - 0.1, 1)) calc(c * 0.9) h);stroke-opacity:calc(.4 + var(--gl-b,0)*.12)">
+<path d="M13.2 44 V20 A7.8 7.8 0 0 1 21 12.2 H78"/>
+<path d="M84 12.2 H147 A7.8 7.8 0 0 1 154.8 20 V45"/>
+<path d="M154.8 53 V77 A7.8 7.8 0 0 1 147 84.8 H104"/>
+<path d="M98 84.8 H50"/>
+</g>
+<g stroke-width=".9" style="stroke:oklch(from currentColor calc(l + 0.28 * clamp(0, (0.3 - l) * 10, 1)) c h);stroke-opacity:calc(.48 + var(--gl-b,0)*.2)">
+<path style="transform:translateX(calc(var(--gl-b,0)*1px))" d="M34 6.4 H88 M94 6.4 H146.6 A13.6 13.6 0 0 1 160.2 20 V56"/>
+<path style="transform:translateX(calc(var(--gl-b,0)*-0.8px))" d="M161.9 64 V77 A13.6 13.6 0 0 1 148.3 90.6 H50"/>
+<path style="transform:translateX(calc(var(--gl-b,0)*0.6px))" d="M7.4 58 V20 A13.6 13.6 0 0 1 21 6.4 H27"/>
+<path style="transform:translateX(calc(var(--gl-b,0)*0.5px))" d="M40.5 91.1 L17 104.9"/>
+</g>
+<g stroke-width=".7" style="stroke:oklch(from currentColor calc(l + 0.28 * clamp(0, (0.3 - l) * 10, 1)) c h);stroke-opacity:calc(.26 + var(--gl-b,0)*.1);transform:translateX(calc(var(--gl-3,0)*1px))">
+<path d="M118 4.4 H140 M164.2 38 V46 M60 94 H84 M3.6 23 V32"/>
+</g>
+</g>
+</svg>

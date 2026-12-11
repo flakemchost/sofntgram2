@@ -671,3 +671,16 @@
     <string name="SofntThWpSourceImage">Picture</string>
     <string name="SofntThWpSourceStandard">Standard</string>
     <string name="SofntThYandex">Yandex Music</string>
+    <string name="SofntBubbleStyle">Style</string>
+    <string name="SofntBubbleDefault">Telegram (standard)</string>
+    <string name="SofntBubbleColors">Colors</string>
+    <string name="SofntBubbleIn">Incoming messages</string>
+    <string name="SofntBubbleOut">Outgoing messages</string>
+    <string name="SofntBubbleFromTheme">From the theme</string>
+    <string name="SofntBubbleColorsInfo">A style takes the bubble color from the theme or from the color you pick here. The text color comes from the theme.</string>
+    <string name="SofntBubbleContrast">The text color of the theme is hard to read on the chosen bubble color. Pick another color or another theme.</string>
+    <string name="SofntBubbleSize">Size of the style</string>
+    <string name="SofntBubbleSizeInfo">Scales the bubble drawing (corners, tail, decorations). The text does not change.</string>
+    <string name="SofntBubbleNoNative">The graphics library for bubble styles is not in this build, so the standard bubbles are used.</string>
+    <string name="SofntBubbleSampleIn">How is the weather?</string>
+    <string name="SofntBubbleSampleOut">Looks great now</string>

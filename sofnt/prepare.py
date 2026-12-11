@@ -689,4 +689,14 @@ patch(LA2, "com.sofnt.messenger.ping.SofntPing.onPause();\n",
       "        com.sofnt.messenger.music.app.SofntMusicHub.onPause();\n"
       "        com.sofnt.messenger.ui.SofntThemeRuntime.onPause();\n", "M", skip_if="SofntMusicHub.onPause()")
 
+# ---------------------------------------------------------------- message bubble styles (FR-22)
+patch(J + "ui/ActionBar/MessageDrawable.java",
+      "        Rect bounds = getBounds();\n        if (!shouldRemoveMessageTail() && paintToUse == null && paint.getStyle() == Paint.Style.FILL",
+      "        Rect bounds = getBounds();\n"
+      "        if (paintToUse == null && overrideRoundRadius == 0 && overrideRounding <= 0 && overrideColor == null\n"
+      "                && com.sofnt.messenger.bubbles.SofntBubbleStyles.draw(canvas, bounds, isOut, currentType == TYPE_TEXT || currentType == TYPE_PREVIEW,\n"
+      "                gradientShader != null ? currentColor : paint.getColor(), alpha * colorAlpha / 255)) {\n            return;\n        }\n"
+      "        if (!shouldRemoveMessageTail() && paintToUse == null && paint.getStyle() == Paint.Style.FILL",
+      "M", skip_if="SofntBubbleStyles.draw(")
+
 print("prepare: done")
