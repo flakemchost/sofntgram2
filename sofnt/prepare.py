@@ -693,9 +693,10 @@ patch(LA2, "com.sofnt.messenger.ping.SofntPing.onPause();\n",
 patch(J + "ui/ActionBar/MessageDrawable.java",
       "        Rect bounds = getBounds();\n        if (!shouldRemoveMessageTail() && paintToUse == null && paint.getStyle() == Paint.Style.FILL",
       "        Rect bounds = getBounds();\n"
-      "        if (paintToUse == null && overrideRoundRadius == 0 && overrideRounding <= 0 && overrideColor == null\n"
+      "        if ((paintToUse == null || paintToUse.getStyle() == Paint.Style.FILL) && overrideRoundRadius == 0 && overrideRounding <= 0 && overrideColor == null\n"
       "                && com.sofnt.messenger.bubbles.SofntBubbleStyles.draw(canvas, bounds, isOut, currentType == TYPE_TEXT || currentType == TYPE_PREVIEW,\n"
-      "                gradientShader != null ? currentColor : paint.getColor(), alpha * colorAlpha / 255)) {\n            return;\n        }\n"
+      "                (gradientShader != null || (paintToUse != null && paintToUse.getShader() != null)) ? currentColor : (paintToUse != null ? paintToUse : paint).getColor(),\n"
+      "                alpha * colorAlpha / 255)) {\n            return;\n        }\n"
       "        if (!shouldRemoveMessageTail() && paintToUse == null && paint.getStyle() == Paint.Style.FILL",
       "M", skip_if="SofntBubbleStyles.draw(")
 
