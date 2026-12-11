@@ -98,7 +98,7 @@ public final class SofntBubbleStyles {
     // ------------------------------------------------------------------ drawing
 
     /** The hook in MessageDrawable.draw(). Returns true when the bubble was drawn. */
-    public static boolean draw(Canvas canvas, Rect bounds, boolean out, boolean textBubble, int themeColor, int alpha) {
+    public static boolean draw(Canvas canvas, Rect bounds, boolean out, boolean textBubble, boolean noTail, int themeColor, int alpha) {
         if (!textBubble) {
             return false;
         }
@@ -111,29 +111,37 @@ public final class SofntBubbleStyles {
         if (t == null) {
             return false;
         }
-        drawTemplate(canvas, s, t, new RectF(bounds), true, mirrored(s, out), k, alpha);
+        drawTemplate(canvas, s, t, new RectF(bounds), true, noTail, mirrored(s, out), k, alpha);
         return true;
     }
 
     /**
      * Draws the nine-slice. When grow is true, rect is the text bubble of Telegram and the style is drawn around it
      * (the style's own text padding minus Telegram's padding is added on each side); otherwise rect is the whole style.
+     * noTail: the bubble of a message inside a group has no tail. The column of the style that carries the tail is then
+     * replaced by the mirrored plain column, so the bubble is symmetric.
      */
-    public static void drawTemplate(Canvas c, BubbleStyle s, Bitmap t, RectF rect, boolean grow, boolean mirror, float k, int alpha) {
+    public static void drawTemplate(Canvas c, BubbleStyle s, Bitmap t, RectF rect, boolean grow, boolean noTail, boolean mirror, float k, int alpha) {
         float dp = AndroidUtilities.density * k;       // pixels per style unit
+        // width in style units of the left and right column; without a tail both are the plain column
+        int colL = s.nsL, colR = s.nsR;
+        if (noTail) {
+            if (s.nativeTailRight) { colR = s.nsL; } else { colL = s.nsR; }
+        }
         float oL = 0, oT = 0, oR = 0, oB = 0;
         if (grow) {
-            float d = AndroidUtilities.density;
-            float nl = mirror ? s.ciR : s.ciL, nr = mirror ? s.ciL : s.ciR;
-            oL = Math.max(0, nl * dp - PAD_X * d);
-            oR = Math.max(0, nr * dp - PAD_X * d);
-            oT = Math.max(0, s.ciT * dp - PAD_TOP * d);
-            oB = Math.max(0, s.ciB * dp - PAD_BOTTOM * d);
+            float d0 = AndroidUtilities.density;
+            float nl = noTail ? (s.nativeTailRight ? s.ciL : s.ciR) : (mirror ? s.ciR : s.ciL);
+            float nr = noTail ? nl : (mirror ? s.ciL : s.ciR);
+            oL = Math.max(0, nl * dp - PAD_X * d0);
+            oR = Math.max(0, nr * dp - PAD_X * d0);
+            oT = Math.max(0, s.ciT * dp - PAD_TOP * d0);
+            oB = Math.max(0, s.ciB * dp - PAD_BOTTOM * d0);
         }
         RectF d = new RectF(rect.left - oL, rect.top - oT, rect.right + oR, rect.bottom + oB);
         float W = t.getWidth(), H = t.getHeight();
         float fx = W / s.vbW, fy = H / s.vbH;           // bitmap pixels per style unit
-        float cl = s.nsL * dp, cr = s.nsR * dp, ct = s.nsT * dp, cb = s.nsB * dp;
+        float cl = colL * dp, cr = colR * dp, ct = s.nsT * dp, cb = s.nsB * dp;
         if (cl + cr > d.width()) {
             float f = d.width() / (cl + cr); cl *= f; cr *= f;
         }
@@ -153,10 +161,22 @@ public final class SofntBubbleStyles {
         RectF dst = new RectF();
         for (int r = 0; r < 3; r++) {
             for (int q = 0; q < 3; q++) {
-                src.set(Math.round(sx[q]), Math.round(sy[r]), Math.round(sx[q + 1]), Math.round(sy[r + 1]));
+                // source column: with noTail the tail column takes the plain column and is flipped
+                int sq = q;
+                boolean flip = false;
+                if (noTail && q == 0 && !s.nativeTailRight) { sq = 2; flip = true; }
+                if (noTail && q == 2 && s.nativeTailRight) { sq = 0; flip = true; }
+                src.set(Math.round(sx[sq]), Math.round(sy[r]), Math.round(sx[sq + 1]), Math.round(sy[r + 1]));
                 dst.set(dx[q], dy[r], dx[q + 1], dy[r + 1]);
                 if (src.width() > 0 && src.height() > 0 && dst.width() > 0 && dst.height() > 0) {
-                    c.drawBitmap(t, src, dst, paint);
+                    if (flip) {
+                        int sv = c.save();
+                        c.scale(-1, 1, dst.centerX(), 0);
+                        c.drawBitmap(t, src, dst, paint);
+                        c.restoreToCount(sv);
+                    } else {
+                        c.drawBitmap(t, src, dst, paint);
+                    }
                 }
             }
         }

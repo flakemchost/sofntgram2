@@ -199,7 +199,7 @@ public class SofntBubblesActivity extends SofntRowsActivity {
             if (s != null) {
                 android.graphics.Bitmap t = SofntBubbleStyles.template(s, rgb, SofntBubbleStyles.mirrored(s, out), SofntBubbleStyles.ppu(), this::invalidate);
                 if (t != null) {
-                    SofntBubbleStyles.drawTemplate(c, s, t, r, true, SofntBubbleStyles.mirrored(s, out), SofntBubbleStyles.scalePercent() / 100f, 255);
+                    SofntBubbleStyles.drawTemplate(c, s, t, r, true, false, SofntBubbleStyles.mirrored(s, out), SofntBubbleStyles.scalePercent() / 100f, 255);
                     drawn = true;
                 }
             }
