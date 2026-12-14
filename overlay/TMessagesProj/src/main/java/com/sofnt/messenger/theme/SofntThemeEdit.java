@@ -32,6 +32,9 @@ public final class SofntThemeEdit {
         if (t.reactive != null) {
             c.reactive = copyReactive(t.reactive);
         }
+        if (t.scene3d != null) {
+            c.scene3d = t.scene3d.copy();
+        }
         for (SofntFTheme.Image im : t.images) {
             SofntFTheme.Image n = new SofntFTheme.Image();
             n.id = im.id;

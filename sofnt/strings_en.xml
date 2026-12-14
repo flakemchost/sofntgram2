@@ -730,3 +730,17 @@
     <string name="SofntScene3dHeavy">The model is too heavy (more than 300,000 triangles).</string>
     <string name="SofntScene3dTooBig">The file is bigger than 50 MB.</string>
     <string name="SofntScene3dReadError">Could not read the file.</string>
+    <string name="SofntSceneEdit">Scene editor</string>
+    <string name="SofntSceneHint">One finger on the picked picture moves it along the ray from the camera (depth). One finger elsewhere turns the camera, two fingers move it. Tap a picture to pick it.</string>
+    <string name="SofntSceneAdd">Add picture</string>
+    <string name="SofntSceneDelete">Delete</string>
+    <string name="SofntSceneSmaller">Smaller</string>
+    <string name="SofntSceneBigger">Bigger</string>
+    <string name="SofntSceneModeRay">Move: along the ray</string>
+    <string name="SofntSceneModeScreen">Move: on the screen</string>
+    <string name="SofntSceneCameraReset">Reset camera</string>
+    <string name="SofntSceneToTheme">Save into theme</string>
+    <string name="SofntSceneToThemeDone">The scene is in the theme now. Save or apply the theme in the theme manager.</string>
+    <string name="SofntSceneMax">No more than 8 pictures.</string>
+    <string name="SofntSceneBadPicture">Could not use this picture.</string>
+    <string name="SofntSceneNoGl">This phone cannot draw the scene (OpenGL ES 2 is not available).</string>

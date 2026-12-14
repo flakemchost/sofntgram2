@@ -47,12 +47,17 @@ public final class SofntFTheme {
     public static final int WALLPAPERS_BLOCK_VERSION = 1;
     public static final int REACTIVE_BLOCK_VERSION = 1;
     public static final int IMAGES_BLOCK_VERSION = 1;
+    public static final int SCENE3D_BLOCK_VERSION = 1;
 
     static final String MANIFEST = "manifest.json";
     static final String BLOCK_THEME = "blocks/theme.json";
     static final String BLOCK_REACTIVE = "blocks/reactive.json";
     static final String WALLPAPER_PREFIX = "files/wallpapers/";
     static final String IMAGE_PREFIX = "files/images/";
+    static final String BLOCK_SCENE3D = "blocks/scene3d.json";
+    static final String SCENE3D_PREFIX = "files/scene3d/";
+    public static final long MAX_SCENE_MODEL_BYTES = 24L * 1024 * 1024;
+    public static final int MAX_SCENE_IMAGES = 8;
     static final String END = "end.json";
 
     public static final int MAX_COLORS = 2000;
@@ -200,6 +205,27 @@ public final class SofntFTheme {
         }
     }
 
+    /** The 3D chat background of a theme: scene.json, the model (.glb / .obj, optional) and the pictures ("id.ext" -> bytes). */
+    public static final class Scene3dData {
+        public byte[] spec;
+        public byte[] model;
+        public String modelExt = "glb";
+        public final Map<String, byte[]> images = new LinkedHashMap<>();
+
+        public boolean valid() {
+            return spec != null && spec.length > 0;
+        }
+
+        public Scene3dData copy() {
+            Scene3dData c = new Scene3dData();
+            c.spec = spec;
+            c.model = model;
+            c.modelExt = modelExt;
+            c.images.putAll(images); // the bytes are never changed in place
+            return c;
+        }
+    }
+
     public static final class Theme {
         public String name = "Theme";
         public String author = "";
@@ -210,6 +236,8 @@ public final class SofntFTheme {
         public Reactive reactive;
         /** FR-50: extra pictures (block "images") */
         public final List<Image> images = new ArrayList<>();
+        /** The 3D chat background (block "scene3d"); null when the theme has none. */
+        public Scene3dData scene3d;
 
         public Variant variant(String id) {
             for (Variant v : variants) {
@@ -335,6 +363,10 @@ public final class SofntFTheme {
             if (!images.isEmpty()) {
                 blocks.put("images", IMAGES_BLOCK_VERSION);
             }
+            Scene3dData sceneOut = theme.scene3d != null && theme.scene3d.valid() ? theme.scene3d : null;
+            if (sceneOut != null) {
+                blocks.put("scene3d", SCENE3D_BLOCK_VERSION);
+            }
             manifest.put("blocks", blocks);
 
             putText(zip, MANIFEST, manifest.toString());
@@ -353,6 +385,22 @@ public final class SofntFTheme {
             }
             for (Image im : images) {
                 putBytes(zip, IMAGE_PREFIX + im.id + "." + imageExt(im.data), im.data);
+            }
+            if (sceneOut != null) {
+                putBytes(zip, BLOCK_SCENE3D, sceneOut.spec);
+                if (sceneOut.model != null && sceneOut.model.length <= MAX_SCENE_MODEL_BYTES) {
+                    putBytes(zip, SCENE3D_PREFIX + "model." + ("obj".equals(sceneOut.modelExt) ? "obj" : "glb"), sceneOut.model);
+                }
+                int sceneImages = 0;
+                for (Map.Entry<String, byte[]> e : sceneOut.images.entrySet()) {
+                    String k = e.getKey();
+                    int dot = k.lastIndexOf('.');
+                    if (sceneImages < MAX_SCENE_IMAGES && dot > 0 && validId(k.substring(0, dot)) && k.substring(dot + 1).matches("[a-z0-9]{2,5}")
+                            && e.getValue() != null && e.getValue().length <= MAX_IMAGE_BYTES) {
+                        putBytes(zip, SCENE3D_PREFIX + k, e.getValue());
+                        sceneImages++;
+                    }
+                }
             }
             putText(zip, END, "{\"end\":true}");
             zip.finish();
@@ -444,7 +492,8 @@ public final class SofntFTheme {
                             boolean known = "theme".equals(b) && v <= THEME_BLOCK_VERSION
                                     || "wallpapers".equals(b) && v <= WALLPAPERS_BLOCK_VERSION
                                     || "reactive".equals(b) && v <= REACTIVE_BLOCK_VERSION
-                                    || "images".equals(b) && v <= IMAGES_BLOCK_VERSION;
+                                    || "images".equals(b) && v <= IMAGES_BLOCK_VERSION
+                                    || "scene3d".equals(b) && v <= SCENE3D_BLOCK_VERSION;
                             if (!known) {
                                 result.blocksSkipped++;
                             }
@@ -486,6 +535,32 @@ public final class SofntFTheme {
                     } else {
                         result.blocksSkipped++;
                     }
+                } else if (BLOCK_SCENE3D.equals(name)) {
+                    byte[] spec = readLimited(zip, MAX_JSON_BYTES);
+                    parseObject(spec, "broken");
+                    if (theme.scene3d == null) {
+                        theme.scene3d = new Scene3dData();
+                    }
+                    theme.scene3d.spec = spec;
+                } else if (name.startsWith(SCENE3D_PREFIX)) {
+                    String file = name.substring(SCENE3D_PREFIX.length());
+                    byte[] data = readLimited(zip, MAX_SCENE_MODEL_BYTES);
+                    if (theme.scene3d == null) {
+                        theme.scene3d = new Scene3dData();
+                    }
+                    int dot = file.lastIndexOf('.');
+                    if (file.equals("model.glb") && data.length >= 4 && data[0] == 'g' && data[1] == 'l' && data[2] == 'T' && data[3] == 'F') {
+                        theme.scene3d.model = data;
+                        theme.scene3d.modelExt = "glb";
+                    } else if (file.equals("model.obj")) {
+                        theme.scene3d.model = data;
+                        theme.scene3d.modelExt = "obj";
+                    } else if (dot > 0 && validId(file.substring(0, dot)) && file.substring(dot + 1).matches("[a-z0-9]{2,5}") && imageExt(data) != null
+                            && data.length <= MAX_IMAGE_BYTES && theme.scene3d.images.size() < MAX_SCENE_IMAGES) {
+                        theme.scene3d.images.put(file, data);
+                    } else {
+                        result.blocksSkipped++;
+                    }
                 } else if (END.equals(name)) {
                     readLimited(zip, MAX_JSON_BYTES);
                     sawEnd = true;
@@ -507,6 +582,10 @@ public final class SofntFTheme {
         }
         if (!sawEnd || !sawTheme) {
             throw new FThemeException("broken");
+        }
+        if (theme.scene3d != null && !theme.scene3d.valid()) {
+            theme.scene3d = null; // pictures or a model without scene.json
+            result.blocksSkipped++;
         }
         if (theme.variants.isEmpty()) {
             throw new FThemeException("empty");

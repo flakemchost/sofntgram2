@@ -26,10 +26,10 @@ final class Scene3dRenderer {
             + "varying vec2 vUv;varying float vShade;"
             + "void main(){gl_Position=uMvp*vec4(aPos,1.0);vUv=aUv;"
             + "vShade=uLit>0.5?0.45+0.55*max(dot(normalize(aNrm),normalize(vec3(0.4,0.8,0.5))),0.0):1.0;}";
-    private static final String FRAGMENT = "precision mediump float;uniform sampler2D uTex;uniform vec4 uColor;uniform float uUseTex;uniform float uMask;"
+    private static final String FRAGMENT = "precision mediump float;uniform sampler2D uTex;uniform vec4 uColor;uniform float uUseTex;uniform float uMask;uniform float uBlend;"
             + "varying vec2 vUv;varying float vShade;"
             + "void main(){vec4 c=uColor;if(uUseTex>0.5){c*=texture2D(uTex,vUv);}if(uMask>0.5&&c.a<0.5){discard;}"
-            + "gl_FragColor=vec4(c.rgb*vShade,1.0);}";
+            + "gl_FragColor=vec4(c.rgb*vShade,uBlend>0.5?c.a:1.0);}";
 
     private static final class Chunk {
         int vbo, ibo, count, texture;
@@ -43,11 +43,13 @@ final class Scene3dRenderer {
     private EGLConfig config;
     private int surfaceW, surfaceH;
 
-    private int program, aPos, aUv, aNrm, uMvp, uColor, uLit, uTex, uUseTex, uMask;
+    private int program, aPos, aUv, aNrm, uMvp, uColor, uLit, uTex, uUseTex, uMask, uBlend;
     private final List<Chunk> chunks = new ArrayList<>();
     private final List<Integer> textures = new ArrayList<>();
     private Scene3d scene;
-    private float pivotDistance = 1f;
+    private final java.util.IdentityHashMap<byte[], Integer> layerTextures = new java.util.IdentityHashMap<>();
+    private final FloatBuffer quadVerts = ByteBuffer.allocateDirect(4 * 8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    private final ShortBuffer quadIndex = (ShortBuffer) ByteBuffer.allocateDirect(6 * 2).order(ByteOrder.nativeOrder()).asShortBuffer().put(new short[]{0, 1, 2, 0, 2, 3}).position(0);
 
     private ByteBuffer pixels;
     private final Bitmap[] ring = new Bitmap[3];
@@ -124,6 +126,7 @@ final class Scene3dRenderer {
         uTex = GLES20.glGetUniformLocation(program, "uTex");
         uUseTex = GLES20.glGetUniformLocation(program, "uUseTex");
         uMask = GLES20.glGetUniformLocation(program, "uMask");
+        uBlend = GLES20.glGetUniformLocation(program, "uBlend");
         return true;
     }
 
@@ -172,7 +175,6 @@ final class Scene3dRenderer {
                 chunks.add(c);
             }
         }
-        pivotDistance = OrbitCamera.pivotDistance(s, s.cameraOrFit());
     }
 
     private static int nearestPowerOfTwo(int v) {
@@ -232,23 +234,31 @@ final class Scene3dRenderer {
             }
         }
         textures.clear();
+        for (int t : layerTextures.values()) {
+            if (t != 0) {
+                GLES20.glDeleteTextures(1, new int[]{t}, 0);
+            }
+        }
+        layerTextures.clear();
         scene = null;
     }
 
     // ---------------------------------------------------------------- drawing
 
-    /** One picture of the scene seen by its camera turned by yaw / pitch (radians). The Bitmap is reused after three more calls. */
-    Bitmap render(int w, int h, float yaw, float pitch) {
+    /**
+     * One picture of the scene seen with `cam` (lens) and `view` (its position, e.g. turned by OrbitCamera), with the flat pictures
+     * `layers` in front. The Bitmap is reused after three more calls.
+     */
+    Bitmap render(int w, int h, Scene3d.Camera cam, float[] view, List<Scene3d.Layer> layers) {
         if (scene == null || w < 2 || h < 2) {
             return null;
         }
         if ((w != surfaceW || h != surfaceH) && !makeSurface(w, h)) {
             return null;
         }
-        Scene3d.Camera cam = scene.cameraOrFit();
         float[] proj = Mat4.perspective(cam.yfov, w / (float) h, Math.max(0.001f, cam.znear), Math.max(cam.zfar, cam.znear * 2f));
         proj[5] = -proj[5]; // upside down on purpose: glReadPixels gives the bottom row first, a Bitmap wants the top one
-        float[] mvp = Mat4.mul(proj, OrbitCamera.view(cam, pivotDistance, yaw, pitch));
+        float[] mvp = Mat4.mul(proj, view);
 
         GLES20.glViewport(0, 0, w, h);
         GLES20.glClearColor(0.05f, 0.05f, 0.07f, 1f);
@@ -259,6 +269,7 @@ final class Scene3dRenderer {
         GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp, 0);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glUniform1i(uTex, 0);
+        GLES20.glUniform1f(uBlend, 0f);
         for (Chunk c : chunks) {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, c.vbo);
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, c.ibo);
@@ -277,6 +288,7 @@ final class Scene3dRenderer {
             }
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, c.count, GLES20.GL_UNSIGNED_SHORT, 0);
         }
+        drawLayers(layers, view, mvp);
         if (pixels == null || pixels.capacity() != w * h * 4) {
             pixels = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder());
         }
@@ -291,6 +303,88 @@ final class Scene3dRenderer {
         bmp.copyPixelsFromBuffer(pixels);
         ringNext = (ringNext + 1) % ring.length;
         return bmp;
+    }
+
+    /** The flat pictures: blended over the model, the farthest first; the texture of a picture is made once per picture object. */
+    private void drawLayers(List<Scene3d.Layer> layers, float[] view, float[] mvp) {
+        if (layers == null || layers.isEmpty()) {
+            pruneLayerTextures(null);
+            return;
+        }
+        final float[] vm = view;
+        List<Scene3d.Layer> order = new ArrayList<>(layers);
+        java.util.Collections.sort(order, (a, b) -> Float.compare(depthOf(vm, a), depthOf(vm, b))); // most negative z = farthest
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        GLES20.glDepthMask(false);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
+        GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp, 0);
+        GLES20.glUniform4f(uColor, 1f, 1f, 1f, 1f);
+        GLES20.glUniform1f(uLit, 0f);
+        GLES20.glUniform1f(uMask, 0f);
+        GLES20.glUniform1f(uUseTex, 1f);
+        GLES20.glUniform1f(uBlend, 1f);
+        float[] uv = {0, 0, 1, 0, 1, 1, 0, 1};
+        for (Scene3d.Layer l : order) {
+            Integer tex = layerTextures.get(l.image);
+            if (tex == null) {
+                tex = uploadTexture(l.image);
+                layerTextures.put(l.image, tex);
+            }
+            if (tex == 0) {
+                continue;
+            }
+            quadVerts.position(0);
+            for (int i = 0; i < 4; i++) {
+                quadVerts.put(l.corners, i * 3, 3).put(uv, i * 2, 2).put(0f).put(0f).put(1f);
+            }
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex);
+            quadVerts.position(0);
+            GLES20.glEnableVertexAttribArray(aPos);
+            GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, 32, quadVerts);
+            quadVerts.position(3);
+            GLES20.glEnableVertexAttribArray(aUv);
+            GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, 32, quadVerts);
+            quadVerts.position(5);
+            GLES20.glEnableVertexAttribArray(aNrm);
+            GLES20.glVertexAttribPointer(aNrm, 3, GLES20.GL_FLOAT, false, 32, quadVerts);
+            quadIndex.position(0);
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES, 6, GLES20.GL_UNSIGNED_SHORT, quadIndex);
+        }
+        GLES20.glDepthMask(true);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glUniform1f(uBlend, 0f);
+        pruneLayerTextures(order);
+    }
+
+    private static float depthOf(float[] view, Scene3d.Layer l) {
+        float z = 0;
+        for (int i = 0; i < 4; i++) {
+            z += view[2] * l.corners[i * 3] + view[6] * l.corners[i * 3 + 1] + view[10] * l.corners[i * 3 + 2] + view[14];
+        }
+        return z / 4f;
+    }
+
+    /** Textures of pictures that are not in the scene any more are given back. */
+    private void pruneLayerTextures(List<Scene3d.Layer> keep) {
+        if (layerTextures.isEmpty()) {
+            return;
+        }
+        java.util.Iterator<java.util.Map.Entry<byte[], Integer>> it = layerTextures.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry<byte[], Integer> e = it.next();
+            boolean used = false;
+            for (int i = 0; keep != null && i < keep.size(); i++) {
+                used |= keep.get(i).image == e.getKey();
+            }
+            if (!used) {
+                if (e.getValue() != 0) {
+                    GLES20.glDeleteTextures(1, new int[]{e.getValue()}, 0);
+                }
+                it.remove();
+            }
+        }
     }
 
     /** Frees the GL context and everything on it. */

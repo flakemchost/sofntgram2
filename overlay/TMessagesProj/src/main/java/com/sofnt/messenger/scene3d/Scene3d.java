@@ -31,6 +31,13 @@ public final class Scene3d {
         public float zfar = 1000f;
     }
 
+    /** A flat picture floating in the scene (2.5D mode): four corners in world space, drawn with alpha, nearer ones over farther ones. */
+    public static final class Layer {
+        public String id = "";
+        public byte[] image;               // encoded PNG / JPEG / WEBP; the same array object for the same picture (the renderer caches by it)
+        public float[] corners = new float[12]; // top-left, top-right, bottom-right, bottom-left (x y z each)
+    }
+
     public final List<Mesh> meshes = new ArrayList<>();
     public final List<byte[]> images = new ArrayList<>();
     /** The camera of the model, or null when the model has none. */

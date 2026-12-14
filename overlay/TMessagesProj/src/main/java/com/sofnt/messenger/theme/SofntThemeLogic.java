@@ -86,9 +86,13 @@ public final class SofntThemeLogic {
         out.rules.addAll(base.rules);
         out.reactive = base.reactive;
         out.images.addAll(base.images);
+        out.scene3d = base.scene3d;
         for (SofntFTheme.Theme o : overlays) {
             if (o.reactive != null) {
                 out.reactive = o.reactive;
+            }
+            if (o.scene3d != null) {
+                out.scene3d = o.scene3d;
             }
             for (SofntFTheme.Image im : o.images) {
                 out.images.removeIf(x -> x.id.equals(im.id));

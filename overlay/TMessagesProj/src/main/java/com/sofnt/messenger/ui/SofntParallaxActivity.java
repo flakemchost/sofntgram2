@@ -58,6 +58,7 @@ public class SofntParallaxActivity extends BaseFragment {
     private int threeHeaderRow;
     private int threeEnabledRow;
     private int threeModelRow;
+    private int threeEditorRow;
     private int threeAngleHeaderRow;
     private int threeAngleRow;
     private int threeInfoRow;
@@ -73,6 +74,7 @@ public class SofntParallaxActivity extends BaseFragment {
         threeHeaderRow = rowCount++;
         threeEnabledRow = rowCount++;
         threeModelRow = rowCount++;
+        threeEditorRow = rowCount++;
         threeAngleHeaderRow = rowCount++;
         threeAngleRow = rowCount++;
         threeInfoRow = rowCount++;
@@ -110,7 +112,7 @@ public class SofntParallaxActivity extends BaseFragment {
                     ((TextCheckCell) view).setChecked(enabled);
                 }
             } else if (position == threeEnabledRow) {
-                if (!Sofnt3dBackground.hasModel()) {
+                if (!Sofnt3dBackground.hasContent()) {
                     toast(R.string.SofntScene3dNeedModel);
                     return;
                 }
@@ -122,6 +124,8 @@ public class SofntParallaxActivity extends BaseFragment {
                 }
             } else if (position == threeModelRow) {
                 chooseModel();
+            } else if (position == threeEditorRow) {
+                presentFragment(new SofntSceneEditorActivity());
             }
         });
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -239,7 +243,7 @@ public class SofntParallaxActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int p = holder.getAdapterPosition();
-            return p == enabledRow || p == threeEnabledRow || p == threeModelRow;
+            return p == enabledRow || p == threeEnabledRow || p == threeModelRow || p == threeEditorRow;
         }
 
         @Override
@@ -250,7 +254,7 @@ public class SofntParallaxActivity extends BaseFragment {
                 return TYPE_HEADER;
             } else if (position == strengthRow || position == threeAngleRow) {
                 return TYPE_SLIDER;
-            } else if (position == threeModelRow) {
+            } else if (position == threeModelRow || position == threeEditorRow) {
                 return TYPE_VALUE;
             } else if (position == enabledInfoRow || position == strengthInfoRow || position == threeInfoRow) {
                 return TYPE_INFO;
@@ -298,7 +302,7 @@ public class SofntParallaxActivity extends BaseFragment {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntParallax), SofntConfig.getBoolean(SofntKeys.PARALLAX_ENABLED), false);
                     } else {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntScene3d),
-                                SofntConfig.getBoolean(SofntKeys.SCENE3D_ENABLED) && Sofnt3dBackground.hasModel(), true);
+                                SofntConfig.getBoolean(SofntKeys.SCENE3D_ENABLED) && Sofnt3dBackground.hasContent(), true);
                     }
                     break;
                 }
@@ -330,9 +334,13 @@ public class SofntParallaxActivity extends BaseFragment {
                 }
                 case TYPE_VALUE: {
                     TextCell cell = (TextCell) holder.itemView;
-                    String name = Sofnt3dBackground.modelName();
-                    cell.setTextAndValue(LocaleController.getString(R.string.SofntScene3dModel),
-                            name != null ? name : LocaleController.getString(R.string.SofntScene3dNone), false);
+                    if (position == threeEditorRow) {
+                        cell.setText(LocaleController.getString(R.string.SofntSceneEdit), false);
+                    } else {
+                        String name = Sofnt3dBackground.modelName();
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntScene3dModel),
+                                name != null ? name : LocaleController.getString(R.string.SofntScene3dNone), true);
+                    }
                     break;
                 }
                 case TYPE_INFO: {

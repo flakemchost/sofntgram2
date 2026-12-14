@@ -410,6 +410,7 @@ public final class SofntThemeRuntime {
      */
     public static void applyNow(SofntFTheme.Theme theme, SofntFTheme.Variant variant, DoneListener done) {
         final SofntFTheme.Theme copy = SofntThemeEdit.copyTheme(theme);
+        com.sofnt.messenger.scene3d.SofntSceneStore.applyFromTheme(copy.scene3d); // the 3D background of the theme, when it has one
         final SofntFTheme.Variant v = copy.variant(variant.id) != null ? copy.variant(variant.id) : copy.variants.get(0);
         String shown = SofntConfig.getString(SofntKeys.ACTIVE_FTHEME_NAME);
         if (shown.isEmpty() || !isOursActive()) {

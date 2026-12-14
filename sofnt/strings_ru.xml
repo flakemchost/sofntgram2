@@ -730,3 +730,17 @@
     <string name="SofntScene3dHeavy">Модель слишком тяжёлая (больше 300 000 треугольников).</string>
     <string name="SofntScene3dTooBig">Файл больше 50 МБ.</string>
     <string name="SofntScene3dReadError">Не удалось прочитать файл.</string>
+    <string name="SofntSceneEdit">Редактор сцены</string>
+    <string name="SofntSceneHint">Один палец по выбранной картинке двигает её вдоль луча от камеры (глубина). Один палец по пустому месту вращает камеру, два пальца двигают её. Тап по картинке выбирает её.</string>
+    <string name="SofntSceneAdd">Добавить картинку</string>
+    <string name="SofntSceneDelete">Удалить</string>
+    <string name="SofntSceneSmaller">Меньше</string>
+    <string name="SofntSceneBigger">Больше</string>
+    <string name="SofntSceneModeRay">Движение: по лучу</string>
+    <string name="SofntSceneModeScreen">Движение: по экрану</string>
+    <string name="SofntSceneCameraReset">Сбросить камеру</string>
+    <string name="SofntSceneToTheme">Сохранить в тему</string>
+    <string name="SofntSceneToThemeDone">Сцена добавлена в тему. Сохраните или примените тему в менеджере тем.</string>
+    <string name="SofntSceneMax">Не больше 8 картинок.</string>
+    <string name="SofntSceneBadPicture">Не удалось использовать эту картинку.</string>
+    <string name="SofntSceneNoGl">Этот телефон не может нарисовать сцену (нет OpenGL ES 2).</string>

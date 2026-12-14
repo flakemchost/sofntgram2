@@ -16,7 +16,6 @@ import com.sofnt.messenger.SofntConfig;
 import com.sofnt.messenger.SofntKeys;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.ApplicationLoader;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -55,7 +54,10 @@ public final class Sofnt3dBackground {
     private static Scene3dRenderer renderer; // GL thread only
     private static boolean glFailed;
 
-    private static volatile Scene3d scene;        // parsed model, null while not loaded
+    private static volatile Scene3d scene;        // the model (an empty scene when there is none), null while not loaded
+    private static volatile SceneSpec spec = new SceneSpec();
+    private static volatile java.util.Map<String, byte[]> images = new java.util.HashMap<>();
+    private static volatile int layerCount = -1;  // pictures in the scene, -1: not read yet
     private static volatile int sceneVersion;     // bumped whenever `scene` is replaced
     private static int uploadedVersion = -1;      // GL thread only
     private static volatile boolean loading;
@@ -79,11 +81,7 @@ public final class Sofnt3dBackground {
     }
 
     private static File modelFile() {
-        File d = new File(ApplicationLoader.applicationContext.getFilesDir(), "sofnt_3d");
-        if (!d.isDirectory()) {
-            d.mkdirs();
-        }
-        return new File(d, "model.bin");
+        return SofntSceneStore.modelFile();
     }
 
     // ---------------------------------------------------------------- state for settings
@@ -111,7 +109,29 @@ public final class Sofnt3dBackground {
 
     /** True when the 3D background is switched on and there is a model for it. */
     public static boolean isActive() {
-        return !glFailed && SofntConfig.getBoolean(SofntKeys.SCENE3D_ENABLED) && hasModel();
+        return !glFailed && SofntConfig.getBoolean(SofntKeys.SCENE3D_ENABLED) && hasContent();
+    }
+
+    /** A model or at least one picture: something to draw. */
+    public static boolean hasContent() {
+        if (hasModel()) {
+            return true;
+        }
+        if (layerCount < 0) {
+            layerCount = SofntSceneStore.loadSpec().layers.size();
+        }
+        return layerCount > 0;
+    }
+
+    /** The scene was changed (editor, theme): read it again. */
+    public static void onSceneChanged() {
+        layerCount = -1;
+        modelPresent = -1;
+        scene = null;
+        loading = false;
+        latest = null;
+        sceneVersion++;
+        onSettingsChanged();
     }
 
     /** Settings changed (switch, model): load the model, or let go of everything when the background is off. */
@@ -178,18 +198,17 @@ public final class Sofnt3dBackground {
     // ---------------------------------------------------------------- loading and rendering
 
     private static void ensureLoaded() {
-        if (scene != null || loading || glFailed || !hasModel()) {
+        if (scene != null || loading || glFailed || !hasContent()) {
             return;
         }
         loading = true;
         handler().post(() -> {
             try {
-                byte[] data = readFile(modelFile());
-                Scene3d s = ObjParser.parseAny(data);
-                if (s.meshes.isEmpty()) {
-                    throw new IOException("empty");
-                }
-                scene = s;
+                SceneSpec sp = SofntSceneStore.loadSpec();
+                spec = sp;
+                images = SofntSceneStore.readImages(sp);
+                layerCount = sp.layers.size();
+                scene = SofntSceneStore.loadModelScene();
                 sceneVersion++;
             } catch (Throwable t) {
                 scene = null;
@@ -243,7 +262,10 @@ public final class Sofnt3dBackground {
                 uploadedVersion = sceneVersion;
             }
             float scale = Math.min(1f, MAX_SIDE / (float) Math.max(vw, vh));
-            Bitmap b = renderer.render(Math.max(64, Math.round(vw * scale)), Math.max(64, Math.round(vh * scale)), 0f, pitch);
+            SceneSpec sp = spec;
+            Scene3d.Camera cam = sp.cameraFor(s);
+            float[] view = OrbitCamera.view(cam, sp.pivotFor(s, cam), 0f, pitch);
+            Bitmap b = renderer.render(Math.max(64, Math.round(vw * scale)), Math.max(64, Math.round(vh * scale)), cam, view, sp.buildLayers(cam, images));
             if (b != null) {
                 latest = b;
                 View v = viewRef.get();
@@ -287,7 +309,8 @@ public final class Sofnt3dBackground {
                         SofntConfig.put(SofntKeys.SCENE3D_MODEL, displayName(context, uri));
                         SofntConfig.put(SofntKeys.SCENE3D_CAM, s.camera != null);
                         modelPresent = -1;
-                        scene = s;
+                        scene = null; // read again with the pictures and the camera of the scene
+                        loading = false;
                         sceneVersion++;
                         latest = null;
                         result = OK;
@@ -302,7 +325,7 @@ public final class Sofnt3dBackground {
             final int r = result;
             AndroidUtilities.runOnUIThread(() -> {
                 if (r == OK) {
-                    requestRender();
+                    ensureLoaded();
                 }
                 callback.done(r);
             });
@@ -350,11 +373,13 @@ public final class Sofnt3dBackground {
 
     /** Removes the model and switches the background off. */
     public static void removeModel() {
-        SofntConfig.put(SofntKeys.SCENE3D_ENABLED, false);
         SofntConfig.put(SofntKeys.SCENE3D_MODEL, "");
         SofntConfig.put(SofntKeys.SCENE3D_CAM, false);
         modelFile().delete();
         modelPresent = -1;
-        onSettingsChanged();
+        if (!hasContent()) {
+            SofntConfig.put(SofntKeys.SCENE3D_ENABLED, false);
+        }
+        onSceneChanged();
     }
 }
