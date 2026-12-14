@@ -731,7 +731,7 @@
     <string name="SofntScene3dTooBig">The file is bigger than 50 MB.</string>
     <string name="SofntScene3dReadError">Could not read the file.</string>
     <string name="SofntSceneEdit">Scene editor</string>
-    <string name="SofntSceneHint">One finger on the picked picture moves it along the ray from the camera (depth). One finger elsewhere turns the camera, two fingers move it. Tap a picture to pick it.</string>
+    <string name="SofntSceneHint">One finger on the picked picture moves it along the ray from the camera (depth). One finger elsewhere turns the camera. Two fingers move the camera; spread or pinch them to come nearer or go farther. Tap a picture to pick it.</string>
     <string name="SofntSceneAdd">Add picture</string>
     <string name="SofntSceneDelete">Delete</string>
     <string name="SofntSceneSmaller">Smaller</string>
@@ -744,3 +744,7 @@
     <string name="SofntSceneMax">No more than 8 pictures.</string>
     <string name="SofntSceneBadPicture">Could not use this picture.</string>
     <string name="SofntSceneNoGl">This phone cannot draw the scene (OpenGL ES 2 is not available).</string>
+    <string name="SofntSceneCloser">Nearer</string>
+    <string name="SofntSceneFarther">Farther</string>
+    <string name="SofntSceneScrollRotate">Scroll: turns the camera</string>
+    <string name="SofntSceneScrollMove">Scroll: moves the camera</string>

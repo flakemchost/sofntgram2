@@ -45,6 +45,16 @@ public final class OrbitCamera {
         return Mat4.lookAt(pivot[0] + off[0], pivot[1] + off[1], pivot[2] + off[2], pivot[0], pivot[1], pivot[2], up2[0], up2[1], up2[2]);
     }
 
+    /** View matrix of the camera moved along its own up axis by `offset` (positive: up) and not turned. */
+    public static float[] viewMoved(Scene3d.Camera cam, float offset) {
+        float[] w = cam.world.clone();
+        float[] up = norm(new float[]{w[4], w[5], w[6]});
+        w[12] += up[0] * offset;
+        w[13] += up[1] * offset;
+        w[14] += up[2] * offset;
+        return Mat4.invertRigid(w);
+    }
+
     private static float[] norm(float[] v) {
         float l = (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         if (l == 0f) {

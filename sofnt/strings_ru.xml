@@ -731,7 +731,7 @@
     <string name="SofntScene3dTooBig">Файл больше 50 МБ.</string>
     <string name="SofntScene3dReadError">Не удалось прочитать файл.</string>
     <string name="SofntSceneEdit">Редактор сцены</string>
-    <string name="SofntSceneHint">Один палец по выбранной картинке двигает её вдоль луча от камеры (глубина). Один палец по пустому месту вращает камеру, два пальца двигают её. Тап по картинке выбирает её.</string>
+    <string name="SofntSceneHint">Один палец по выбранной картинке двигает её вдоль луча от камеры (глубина). Один палец по пустому месту вращает камеру. Два пальца двигают камеру; разведите или сведите их, чтобы приблизиться или отдалиться. Тап по картинке выбирает её.</string>
     <string name="SofntSceneAdd">Добавить картинку</string>
     <string name="SofntSceneDelete">Удалить</string>
     <string name="SofntSceneSmaller">Меньше</string>
@@ -744,3 +744,7 @@
     <string name="SofntSceneMax">Не больше 8 картинок.</string>
     <string name="SofntSceneBadPicture">Не удалось использовать эту картинку.</string>
     <string name="SofntSceneNoGl">Этот телефон не может нарисовать сцену (нет OpenGL ES 2).</string>
+    <string name="SofntSceneCloser">Ближе</string>
+    <string name="SofntSceneFarther">Дальше</string>
+    <string name="SofntSceneScrollRotate">Прокрутка: поворот камеры</string>
+    <string name="SofntSceneScrollMove">Прокрутка: движение камеры</string>

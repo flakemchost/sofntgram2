@@ -51,7 +51,7 @@ public class SceneEditorView extends View {
 
     private int mode = M_NONE;
     private boolean moved;
-    private float downX, downY, lastX, lastY;
+    private float downX, downY, lastX, lastY, lastSpan;
     private final int slop;
 
     public SceneEditorView(Context context) {
@@ -163,6 +163,24 @@ public class SceneEditorView extends View {
             spec.camera = SceneSpec.poseFrom(cam, spec.pivotFor(scene, cam));
         }
         return spec.camera;
+    }
+
+    /** factor < 1 brings the camera nearer to the middle of the view, > 1 takes it away. */
+    public void zoom(float factor) {
+        SceneSpec.CameraPose p = pose();
+        p.dist = Math.max(SceneSpec.MIN_T, Math.min(SceneSpec.MAX_T, p.dist * factor));
+        changed();
+    }
+
+    public void setMoveMode(boolean move) {
+        spec.moveMode = move;
+        if (listener != null) {
+            listener.onChanged();
+        }
+    }
+
+    public boolean moveMode() {
+        return spec.moveMode;
     }
 
     public void resetCamera() {
@@ -288,6 +306,7 @@ public class SceneEditorView extends View {
                     mode = M_PAN;
                     lastX = (e.getX(0) + e.getX(1)) / 2f;
                     lastY = (e.getY(0) + e.getY(1)) / 2f;
+                    lastSpan = (float) Math.hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1));
                 }
                 return true;
             case MotionEvent.ACTION_MOVE: {
@@ -296,6 +315,11 @@ public class SceneEditorView extends View {
                     pan(cx - lastX, cy - lastY);
                     lastX = cx;
                     lastY = cy;
+                    float span = (float) Math.hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1));
+                    if (lastSpan > 10f && span > 10f) {
+                        zoom(lastSpan / span); // fingers apart: nearer
+                    }
+                    lastSpan = span;
                 } else if (e.getPointerCount() == 1 && (mode == M_LAYER || mode == M_ORBIT)) {
                     float x = e.getX(), y = e.getY();
                     if (!moved && Math.hypot(x - downX, y - downY) > slop) {

@@ -60,6 +60,8 @@ public final class SceneSpec {
     public float refAspect = 9f / 16f;
     /** Pivot distance of a scene without a model. */
     public float defaultPivot = 5f;
+    /** What scrolling does: false turns the camera around the middle of the view, true moves the camera up and down. */
+    public boolean moveMode;
     public final List<LayerSpec> layers = new ArrayList<>();
 
     public static boolean validId(String id) {
@@ -215,6 +217,7 @@ public final class SceneSpec {
             o.put("version", VERSION);
             o.put("refAspect", (double) refAspect);
             o.put("defaultPivot", (double) defaultPivot);
+            o.put("moveMode", moveMode);
             if (camera != null) {
                 JSONObject c = new JSONObject();
                 c.put("pivot", arr(camera.pivot));
@@ -250,6 +253,7 @@ public final class SceneSpec {
             SceneSpec s = new SceneSpec();
             s.refAspect = clamp((float) o.optDouble("refAspect", s.refAspect), 0.2f, 5f);
             s.defaultPivot = clamp((float) o.optDouble("defaultPivot", s.defaultPivot), MIN_T, MAX_T);
+            s.moveMode = o.optBoolean("moveMode", false);
             JSONObject c = o.optJSONObject("camera");
             if (c != null) {
                 CameraPose p = new CameraPose();

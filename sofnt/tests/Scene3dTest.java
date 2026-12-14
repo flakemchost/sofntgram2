@@ -115,6 +115,18 @@ public class Scene3dTest {
         Mat4.point(vy, pivot[0], pivot[1], pivot[2], pt);
         check(near(pt[0], 0f) && near(pt[1], 0f) && pt[2] < 0f, "the pivot stays in the middle of the view");
 
+        // ---- moving instead of turning
+        float[] vm = OrbitCamera.viewMoved(cam, 2f);
+        float[] em = eyeOf(vm);
+        check(near(em[0], 0f) && near(em[1], 2f) && near(em[2], 5f), "moved camera: 2 up along its up axis, same place otherwise: " + em[1]);
+        boolean sameDir = true;
+        float[] vo = OrbitCamera.viewMoved(cam, 0f);
+        for (int i = 0; i < 16; i++) {
+            sameDir &= near(vo[i], orig[i]);
+        }
+        check(sameDir, "zero move gives the original view");
+        check(near(vm[0], orig[0]) && near(vm[5], orig[5]) && near(vm[10], orig[10]), "moving does not turn the camera");
+
         // ---- OBJ and the automatic camera
         String cube = "# cube\nv -1 -1 -1\nv 1 -1 -1\nv 1 1 -1\nv -1 1 -1\nv -1 -1 1\nv 1 -1 1\nv 1 1 1\nv -1 1 1\n"
                 + "f 1 2 3 4\nf 5 6 7 8\nf 1 2 6 5\nf 2 3 7 6\nf 3 4 8 7\nf -4 -8 -5 -1\n";

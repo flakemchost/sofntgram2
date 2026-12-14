@@ -264,7 +264,9 @@ public final class Sofnt3dBackground {
             float scale = Math.min(1f, MAX_SIDE / (float) Math.max(vw, vh));
             SceneSpec sp = spec;
             Scene3d.Camera cam = sp.cameraFor(s);
-            float[] view = OrbitCamera.view(cam, sp.pivotFor(s, cam), 0f, pitch);
+            float pivot = sp.pivotFor(s, cam);
+            // pitch is the turn that the scroll asks for; in the moving mode the same amount becomes a shift of the camera
+            float[] view = sp.moveMode ? OrbitCamera.viewMoved(cam, pivot * (float) Math.tan(pitch)) : OrbitCamera.view(cam, pivot, 0f, pitch);
             Bitmap b = renderer.render(Math.max(64, Math.round(vw * scale)), Math.max(64, Math.round(vh * scale)), cam, view, sp.buildLayers(cam, images));
             if (b != null) {
                 latest = b;

@@ -1,0 +1,14 @@
+{
+ "en": {
+  "SofntSceneCloser": "Nearer",
+  "SofntSceneFarther": "Farther",
+  "SofntSceneScrollRotate": "Scroll: turns the camera",
+  "SofntSceneScrollMove": "Scroll: moves the camera"
+ },
+ "ru": {
+  "SofntSceneCloser": "Ближе",
+  "SofntSceneFarther": "Дальше",
+  "SofntSceneScrollRotate": "Прокрутка: поворот камеры",
+  "SofntSceneScrollMove": "Прокрутка: движение камеры"
+ }
+}

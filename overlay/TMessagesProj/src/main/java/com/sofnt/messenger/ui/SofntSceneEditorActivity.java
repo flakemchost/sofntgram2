@@ -37,7 +37,7 @@ public class SofntSceneEditorActivity extends BaseFragment implements SceneEdito
     private static final int REQUEST_PICTURE = 7403;
 
     private SceneEditorView editor;
-    private TextView btnDelete, btnSmaller, btnBigger, btnMode;
+    private TextView btnDelete, btnSmaller, btnBigger, btnMode, btnScroll;
     private boolean changed;
     private boolean saved;
 
@@ -87,6 +87,12 @@ public class SofntSceneEditorActivity extends BaseFragment implements SceneEdito
             editor.setRayMode(!editor.rayMode());
             btnMode.setText(LocaleController.getString(editor.rayMode() ? R.string.SofntSceneModeRay : R.string.SofntSceneModeScreen));
         });
+        button(context, bar, R.string.SofntSceneCloser, v -> editor.zoom(1f / 1.2f));
+        button(context, bar, R.string.SofntSceneFarther, v -> editor.zoom(1.2f));
+        btnScroll = button(context, bar, R.string.SofntSceneScrollRotate, v -> {
+            editor.setMoveMode(!editor.moveMode());
+            btnScroll.setText(LocaleController.getString(editor.moveMode() ? R.string.SofntSceneScrollMove : R.string.SofntSceneScrollRotate));
+        });
         button(context, bar, R.string.SofntSceneCameraReset, v -> editor.resetCamera());
         button(context, bar, R.string.SofntSceneToTheme, v -> toTheme());
         onSelection(null);
@@ -129,6 +135,9 @@ public class SofntSceneEditorActivity extends BaseFragment implements SceneEdito
                     spec.refAspect = Math.max(0.3f, Math.min(1.2f, m.widthPixels / (float) Math.max(1, m.heightPixels)));
                 }
                 editor.setData(spec, scene, images);
+                if (btnScroll != null) {
+                    btnScroll.setText(LocaleController.getString(spec.moveMode ? R.string.SofntSceneScrollMove : R.string.SofntSceneScrollRotate));
+                }
                 if (editor.failed()) {
                     Toast.makeText(getParentActivity(), LocaleController.getString(R.string.SofntSceneNoGl), Toast.LENGTH_LONG).show();
                 }

@@ -83,6 +83,12 @@ public class SceneSpecTest {
         }
         check(thrown, "broken scene.json is refused");
 
+        // scroll mode is part of the scene
+        check(!new SceneSpec().moveMode && !SceneSpec.fromJson(new SceneSpec().toJson()).moveMode, "scroll mode is off by default");
+        SceneSpec mv = new SceneSpec();
+        mv.moveMode = true;
+        check(SceneSpec.fromJson(mv.toJson()).moveMode, "scroll mode survives json");
+
         // limits
         SceneSpec many = new SceneSpec();
         for (int i = 0; i < SceneSpec.MAX_LAYERS; i++) {
