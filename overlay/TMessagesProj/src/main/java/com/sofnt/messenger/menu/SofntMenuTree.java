@@ -34,10 +34,11 @@ public final class SofntMenuTree {
                 sub("protect.auto", "protect_auto")));
         categories.add(cat("design", "sofnt_cat_design",
                 sub("design.themes", "design_themes"),
-                sub("design.fonts", null),
+                sub("design.fonts", "design_fonts"),
                 sub("design.bubbles", "design_bubbles"),
                 sub("design.animations", null),
                 sub("design.wallpapers", "design_wallpapers"),
+                sub("design.parallax", "design_parallax"),
                 sub("design.sidebar", null),
                 sub("design.profiles", null),
                 sub("design.statusbar", null),

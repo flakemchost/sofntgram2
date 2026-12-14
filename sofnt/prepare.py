@@ -703,4 +703,7 @@ patch(J + "ui/ActionBar/MessageDrawable.java",
       "        if (!shouldRemoveMessageTail() && paintToUse == null && paint.getStyle() == Paint.Style.FILL",
       "M", skip_if="SofntBubbleStyles.draw(")
 
+# ---------------------------------------------------------------- own fonts (FR-21) and chat background parallax (FR-24)
+exec(compile(read(os.path.join(here, "hooks_fonts_parallax.py")), "hooks_fonts_parallax.py", "exec"))
+
 print("prepare: done")

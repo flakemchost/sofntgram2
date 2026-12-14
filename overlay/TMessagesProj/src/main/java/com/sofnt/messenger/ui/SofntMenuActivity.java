@@ -121,6 +121,14 @@ public class SofntMenuActivity extends BaseFragment implements NotificationCente
             presentFragment(new SofntBubblesActivity());
             return;
         }
+        if ("design_fonts".equals(child.section)) {
+            presentFragment(new SofntFontsActivity());
+            return;
+        }
+        if ("design_parallax".equals(child.section)) {
+            presentFragment(new SofntParallaxActivity());
+            return;
+        }
         if ("design_reactive".equals(child.section)) {
             presentFragment(new SofntReactiveActivity());
             return;

@@ -188,6 +188,9 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 themeInfoRow = rowCount++;
                 break;
             case "design_wallpapers":
+            case "design_fonts":
+            case "design_parallax":
+            case "design_bubbles":
             case "design_reactive":
                 break; // FR-50: opened as their own screens by SofntMenuActivity (SofntThemeWallpaperActivity, SofntReactiveActivity)
             case "design_filter":
