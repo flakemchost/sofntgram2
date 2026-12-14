@@ -51,6 +51,10 @@ public final class SofntKeys {
     public static final String TYPING_ANIM_JSON = reg("typing_anim_json", "");          // FR-23
     public static final String PARALLAX_ENABLED = reg("parallax_enabled", false);       // FR-24
     public static final String PARALLAX_STRENGTH = reg("parallax_strength", 50);
+    public static final String SCENE3D_ENABLED = reg("scene3d_enabled", false);        // FR-24: 3D chat background
+    public static final String SCENE3D_MODEL = reg("scene3d_model", "");               // file name of the chosen model
+    public static final String SCENE3D_CAM = reg("scene3d_cam", false);               // the model has its own camera
+    public static final String SCENE3D_ANGLE = reg("scene3d_angle", 15);              // degrees the camera may turn
     public static final String AUTO_THEME_TRIGGER = reg("auto_theme_trigger", 0);       // FR-25: 0 off, 1 current track, 2 mood
     public static final String AUTO_THEME_MAP_JSON = reg("auto_theme_map_json", "{}");
     public static final String SIDEBAR_STYLE = reg("sidebar_style", 0);                 // FR-26: 0 stock, 1 old Telegram style

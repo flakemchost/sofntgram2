@@ -705,5 +705,6 @@ patch(J + "ui/ActionBar/MessageDrawable.java",
 
 # ---------------------------------------------------------------- own fonts (FR-21) and chat background parallax (FR-24)
 exec(compile(read(os.path.join(here, "hooks_fonts_parallax.py")), "hooks_fonts_parallax.py", "exec"))
+exec(compile(read(os.path.join(here, "hooks_scene3d.py")), "hooks_scene3d.py", "exec"))
 
 print("prepare: done")

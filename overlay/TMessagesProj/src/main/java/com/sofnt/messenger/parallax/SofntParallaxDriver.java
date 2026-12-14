@@ -7,21 +7,25 @@ import android.view.animation.DecelerateInterpolator;
 
 import com.sofnt.messenger.SofntConfig;
 import com.sofnt.messenger.SofntKeys;
+import com.sofnt.messenger.scene3d.Sofnt3dBackground;
 
 /**
  * FR-24: state of the scroll parallax of one chat background. SizeNotifierFrameLayout (patched by sofnt/prepare.py) owns one;
- * ChatActivity tells it how far the list scrolled (scroll) and when scrolling stopped (release); the background view draws
- * between begin() and end(). Only the main thread touches it.
+ * ChatActivity tells it how far the list scrolled (scroll) and when scrolling stopped (release). With the 2D parallax the background
+ * view draws between begin() and end(); with the 3D background (Sofnt3dBackground) the same shift turns the camera instead.
+ * Only the main thread touches it.
  */
 public final class SofntParallaxDriver {
     private float shift;
+    private float lastMax = 1f;
     private ValueAnimator back;
 
     public void scroll(View background, int dy) {
         if (background == null) {
             return;
         }
-        if (!SofntConfig.getBoolean(SofntKeys.PARALLAX_ENABLED)) {
+        boolean three = Sofnt3dBackground.isActive();
+        if (!SofntConfig.getBoolean(SofntKeys.PARALLAX_ENABLED) && !three) {
             if (shift != 0f) {
                 stopBack();
                 shift = 0f;
@@ -33,11 +37,17 @@ public final class SofntParallaxDriver {
             return;
         }
         stopBack();
-        float max = SofntParallax.maxShift(background.getHeight(), SofntConfig.getInt(SofntKeys.PARALLAX_STRENGTH));
+        // the 3D background always uses the full range: its own angle setting says how far the camera may turn
+        float max = SofntParallax.maxShift(background.getHeight(), three ? 100 : SofntConfig.getInt(SofntKeys.PARALLAX_STRENGTH));
+        lastMax = max;
         float next = SofntParallax.next(shift, dy, max);
         if (next != shift) {
             shift = next;
-            background.invalidate();
+            if (three) {
+                turnCamera(background);
+            } else {
+                background.invalidate();
+            }
         }
     }
 
@@ -52,9 +62,19 @@ public final class SofntParallaxDriver {
         back.setInterpolator(new DecelerateInterpolator(1.6f));
         back.addUpdateListener(a -> {
             shift = (float) a.getAnimatedValue();
-            background.invalidate();
+            if (Sofnt3dBackground.isActive()) {
+                turnCamera(background);
+            } else {
+                background.invalidate();
+            }
         });
         back.start();
+    }
+
+    private void turnCamera(View background) {
+        float n = lastMax > 0f ? shift / lastMax : 0f; // -1 .. 1
+        float angle = (float) Math.toRadians(SofntConfig.getInt(SofntKeys.SCENE3D_ANGLE));
+        Sofnt3dBackground.setPitch(background, n * angle);
     }
 
     private void stopBack() {
@@ -66,7 +86,7 @@ public final class SofntParallaxDriver {
 
     /** Call before drawing the background; true when the canvas was saved and end() must be called. */
     public boolean begin(Canvas canvas, int width, int height) {
-        if (shift == 0f || height <= 0) {
+        if (shift == 0f || height <= 0 || Sofnt3dBackground.isActive()) {
             return false;
         }
         float scale = SofntParallax.scaleFor(shift, height);
