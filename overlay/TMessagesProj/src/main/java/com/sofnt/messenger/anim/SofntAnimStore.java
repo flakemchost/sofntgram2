@@ -249,7 +249,11 @@ public final class SofntAnimStore {
                 }
             }
             removeFiles(id);
-            save();
+            try {
+                save();
+            } catch (IOException e) {
+                FileLog.e(e);
+            }
         }
         version++;
     }
