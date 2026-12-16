@@ -66,6 +66,9 @@ public final class SofntThemeFiles {
         Utilities.globalQueue.postRunnable(() -> {
             boolean ok = false;
             try {
+                if (copy.typingAnim == null) {
+                    copy.typingAnim = com.sofnt.messenger.anim.SofntAnimStore.exportActive(); // the animation that is on goes with the theme
+                }
                 ByteArrayOutputStream buf = new ByteArrayOutputStream();
                 SofntFTheme.write(copy, buf, System.currentTimeMillis(), BuildVars.BUILD_VERSION_STRING);
                 try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wt")) {

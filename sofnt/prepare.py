@@ -56,6 +56,11 @@ for folder, snippet in (("values", "strings_en.xml"), ("values-ru", "strings_ru.
 # 1. application id
 sub_once("gradle.properties", r"^APP_PACKAGE=.*$", "APP_PACKAGE=" + PACKAGE, re.M)
 
+# 1b. APK file name: exteraGram-<full|lite>-<abi>-<date>.apk -> sofntgram-<full|lite>-<date>.apk (the ABI is fixed by the build task anyway)
+sub_once("TMessagesProj/build.gradle",
+         r'output\.outputFileName\.set\("exteraGram-\$\{appTypeFlavorName\}-\$\{buildTypePrefix\}\$\{abi\}-\$\{formattedDate\}\.apk"\)',
+         lambda m: 'output.outputFileName.set("sofntgram-${appTypeFlavorName}-${formattedDate}.apk")')
+
 # 2. API_KEYS: exteraGram reads api_id, api_hash, the maps key and the signing data from this file (it is git-ignored upstream).
 #    Without SOFNT_APP_ID / SOFNT_APP_HASH the public keys of Telegram-Android are used: enough for a quick look, not for real use.
 app_id, app_hash = os.environ.get("SOFNT_APP_ID"), os.environ.get("SOFNT_APP_HASH")
@@ -706,5 +711,8 @@ patch(J + "ui/ActionBar/MessageDrawable.java",
 # ---------------------------------------------------------------- own fonts (FR-21) and chat background parallax (FR-24)
 exec(compile(read(os.path.join(here, "hooks_fonts_parallax.py")), "hooks_fonts_parallax.py", "exec"))
 exec(compile(read(os.path.join(here, "hooks_scene3d.py")), "hooks_scene3d.py", "exec"))
+
+# ---------------------------------------------------------------- interface animations (FR-23): typing indicator, .fntanim, "Apply?" window
+exec(compile(read(os.path.join(here, "hooks_anim.py")), "hooks_anim.py", "exec"))
 
 print("prepare: done")

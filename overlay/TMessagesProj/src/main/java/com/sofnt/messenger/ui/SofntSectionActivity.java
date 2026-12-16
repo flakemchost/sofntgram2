@@ -190,6 +190,7 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
             case "design_wallpapers":
             case "design_fonts":
             case "design_parallax":
+            case "design_animations":
             case "design_bubbles":
             case "design_reactive":
                 break; // FR-50: opened as their own screens by SofntMenuActivity (SofntThemeWallpaperActivity, SofntReactiveActivity)

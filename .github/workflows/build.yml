@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       flavor:
-        description: "exteraGram flavor: Full (plugin runtime) or Lite (no plugin runtime)"
+        description: "exteraGram flavor: Both, Full (plugin runtime) or Lite (no plugin runtime)"
         type: choice
-        options: [Full, Lite]
-        default: Full
+        options: [Both, Full, Lite]
+        default: Both
   push:
 
 env:
@@ -15,13 +15,35 @@ env:
   # Its submodules are pinned by that commit too. To move to a newer exteraGram: change this SHA, run the build,
   # and fix sofnt/prepare.py if it reports an anchor that no longer matches.
   EXTERAGRAM_COMMIT: b4d852f48f2734a0bee1a74a0939be621612262a
-  # appType (Lite/Full) + minApi (Arm64 builds arm64-v8a only) + buildType
-  FLAVOR: ${{ inputs.flavor || 'Full' }}
 
 jobs:
+  # which flavors to build: a push builds both; a manual run can pick Both, Full or Lite
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      flavors: ${{ steps.p.outputs.flavors }}
+    steps:
+      - id: p
+        env:
+          PICK: ${{ inputs.flavor }}
+        run: |
+          case "$PICK" in
+            Full) echo 'flavors=["Full"]' >> "$GITHUB_OUTPUT" ;;
+            Lite) echo 'flavors=["Lite"]' >> "$GITHUB_OUTPUT" ;;
+            *)    echo 'flavors=["Full","Lite"]' >> "$GITHUB_OUTPUT" ;;
+          esac
+
   apk:
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: ${{ fromJSON(needs.plan.outputs.flavors) }}
+    env:
+      # appType (Lite/Full) + minApi (Arm64 builds arm64-v8a only) + buildType
+      FLAVOR: ${{ matrix.flavor }}
 
     steps:
       - name: SoFntGram sources
@@ -70,6 +92,7 @@ jobs:
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_editor.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_scene3d.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_scene_theme.sh
+          JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_anim.sh
           sh sofnt/tests/run_bubbles.sh
           sh sofnt/tests/run_fonts.sh
 
@@ -186,7 +209,8 @@ jobs:
           free -h
           df -h /
 
+      # the APK is named sofntgram-<full|lite>-<date>.apk (see sofnt/prepare.py, step 1b)
       - uses: actions/upload-artifact@v4
         with:
-          name: sofnt-apk
+          name: sofntgram-${{ matrix.flavor }}
           path: eg/TMessagesProj/build/outputs/apk/**/*.apk

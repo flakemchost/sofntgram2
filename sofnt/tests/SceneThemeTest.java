@@ -94,6 +94,17 @@ public class SceneThemeTest {
         SofntFTheme.Scene3dData c = t.scene3d.copy();
         check(c.spec == t.scene3d.spec && c.images.size() == 2 && c != t.scene3d, "copy");
 
+        // FR-23: the typing animation of a theme (block "typinganim", a whole .fntanim inside)
+        SofntFTheme.Theme ta = base();
+        check(SofntFTheme.read(new ByteArrayInputStream(roundTrip(ta))).theme.typingAnim == null, "a theme without an animation has none after reading");
+        ta.typingAnim = new byte[]{'P', 'K', 3, 4, 9, 8, 7};
+        SofntFTheme.Result tr = SofntFTheme.read(new ByteArrayInputStream(roundTrip(ta)));
+        check(tr.theme.typingAnim != null && java.util.Arrays.equals(tr.theme.typingAnim, ta.typingAnim) && tr.blocksSkipped == 0, "the animation survives a round trip");
+        ta.typingAnim = new byte[(int) SofntFTheme.MAX_TYPING_BYTES + 1];
+        check(SofntFTheme.read(new ByteArrayInputStream(roundTrip(ta))).theme.typingAnim == null, "an animation over the limit is not written");
+        SofntFTheme.Theme tc = com.sofnt.messenger.theme.SofntThemeEdit.copyTheme(tr.theme);
+        check(tc.typingAnim != null && tc.typingAnim != tr.theme.typingAnim && tc.typingAnim.length == 7, "copyTheme copies the animation");
+
         if (failed == 0) {
             System.out.println("SceneThemeTest: all passed");
         } else {

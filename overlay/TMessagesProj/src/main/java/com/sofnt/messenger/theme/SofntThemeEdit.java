@@ -35,6 +35,9 @@ public final class SofntThemeEdit {
         if (t.scene3d != null) {
             c.scene3d = t.scene3d.copy();
         }
+        if (t.typingAnim != null) {
+            c.typingAnim = t.typingAnim.clone();
+        }
         for (SofntFTheme.Image im : t.images) {
             SofntFTheme.Image n = new SofntFTheme.Image();
             n.id = im.id;

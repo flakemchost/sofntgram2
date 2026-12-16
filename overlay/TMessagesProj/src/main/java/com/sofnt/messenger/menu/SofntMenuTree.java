@@ -36,7 +36,7 @@ public final class SofntMenuTree {
                 sub("design.themes", "design_themes"),
                 sub("design.fonts", "design_fonts"),
                 sub("design.bubbles", "design_bubbles"),
-                sub("design.animations", null),
+                sub("design.animations", "design_animations"),
                 sub("design.wallpapers", "design_wallpapers"),
                 sub("design.parallax", "design_parallax"),
                 sub("design.sidebar", null),

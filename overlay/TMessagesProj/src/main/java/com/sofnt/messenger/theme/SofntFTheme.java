@@ -56,6 +56,10 @@ public final class SofntFTheme {
     static final String IMAGE_PREFIX = "files/images/";
     static final String BLOCK_SCENE3D = "blocks/scene3d.json";
     static final String SCENE3D_PREFIX = "files/scene3d/";
+    /** FR-23: the typing animation of the theme, a whole .fntanim file; it is checked by SofntAnimPack when the theme is applied */
+    static final String ENTRY_TYPING = "files/typing.fntanim";
+    public static final int TYPING_BLOCK_VERSION = 1;
+    public static final long MAX_TYPING_BYTES = 8L * 1024 * 1024;
     public static final long MAX_SCENE_MODEL_BYTES = 24L * 1024 * 1024;
     public static final int MAX_SCENE_IMAGES = 8;
     static final String END = "end.json";
@@ -238,6 +242,8 @@ public final class SofntFTheme {
         public final List<Image> images = new ArrayList<>();
         /** The 3D chat background (block "scene3d"); null when the theme has none. */
         public Scene3dData scene3d;
+        /** The bytes of a .fntanim with the typing animation of the theme (block "typinganim"); null when the theme has none. */
+        public byte[] typingAnim;
 
         public Variant variant(String id) {
             for (Variant v : variants) {
@@ -367,6 +373,10 @@ public final class SofntFTheme {
             if (sceneOut != null) {
                 blocks.put("scene3d", SCENE3D_BLOCK_VERSION);
             }
+            byte[] typingOut = theme.typingAnim != null && theme.typingAnim.length > 0 && theme.typingAnim.length <= MAX_TYPING_BYTES ? theme.typingAnim : null;
+            if (typingOut != null) {
+                blocks.put("typinganim", TYPING_BLOCK_VERSION);
+            }
             manifest.put("blocks", blocks);
 
             putText(zip, MANIFEST, manifest.toString());
@@ -385,6 +395,9 @@ public final class SofntFTheme {
             }
             for (Image im : images) {
                 putBytes(zip, IMAGE_PREFIX + im.id + "." + imageExt(im.data), im.data);
+            }
+            if (typingOut != null) {
+                putBytes(zip, ENTRY_TYPING, typingOut);
             }
             if (sceneOut != null) {
                 putBytes(zip, BLOCK_SCENE3D, sceneOut.spec);
@@ -493,7 +506,8 @@ public final class SofntFTheme {
                                     || "wallpapers".equals(b) && v <= WALLPAPERS_BLOCK_VERSION
                                     || "reactive".equals(b) && v <= REACTIVE_BLOCK_VERSION
                                     || "images".equals(b) && v <= IMAGES_BLOCK_VERSION
-                                    || "scene3d".equals(b) && v <= SCENE3D_BLOCK_VERSION;
+                                    || "scene3d".equals(b) && v <= SCENE3D_BLOCK_VERSION
+                                    || "typinganim".equals(b) && v <= TYPING_BLOCK_VERSION;
                             if (!known) {
                                 result.blocksSkipped++;
                             }
@@ -561,6 +575,8 @@ public final class SofntFTheme {
                     } else {
                         result.blocksSkipped++;
                     }
+                } else if (ENTRY_TYPING.equals(name)) {
+                    theme.typingAnim = readLimited(zip, MAX_TYPING_BYTES);
                 } else if (END.equals(name)) {
                     readLimited(zip, MAX_JSON_BYTES);
                     sawEnd = true;
