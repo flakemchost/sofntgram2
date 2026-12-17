@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * The link patch. sofnt.gram is not a real domain (links: sofnt.gram/gift/<id>/<number> is one variant, sofnt.gram/gift/<id> is the gift itself), so Telegram does not make such text clickable and cannot open it.
  *  - AndroidUtilities.addLinks finds PATTERN in message text and makes it a link;
  *  - Browser.openUrl calls open() first, so a tap on such a link (or a link from anywhere in the app) opens the gift.
- * Telegram's own gift links (t.me/nft/...) are not touched, Telegram opens them as usual.
+ * Telegram's own gift links (t.me/nft/...) in chats are not touched, Telegram opens them as usual (the "add gift" field has its own preview, SofntNftSheet).
  */
 public final class SofntGiftLinks {
     private SofntGiftLinks() {}

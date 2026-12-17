@@ -116,6 +116,11 @@
     <string name="SofntGiftSummary">Автор: %1$s\nВариантов: %2$d\nМоделей: %3$d, цветов: %4$d, узоров: %5$d</string>
     <string name="SofntGiftAuthorYou">Вы</string>
     <string name="SofntGiftAddToProfile">Добавить в профиль</string>
+    <string name="SofntNftAdd">Добавить в профиль</string>
+    <string name="SofntNftRemove">Убрать из профиля</string>
+    <string name="SofntNftVia">Добавлен с помощью SoFNTgram. Виден только в SoFNTgram.</string>
+    <string name="SofntNftRealOwner">Настоящий владелец</string>
+    <string name="SofntNftLoadFailed">Не удалось загрузить подарок</string>
     <string name="SofntGiftAdded">Подарок добавлен</string>
     <string name="SofntGiftAlreadyAdded">Этот экземпляр уже есть у тебя</string>
     <string name="SofntGiftSaveFailed">Не удалось сохранить</string>

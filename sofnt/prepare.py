@@ -558,28 +558,33 @@ patch(J + "messenger/browser/Browser.java",
 # ---------------------------------------------------------------- gifts of SoFNTgram in the profile (Gifts tab)
 SPG = "com.sofnt.messenger.gifts.app.SofntProfileGifts"
 PGC = J + "ui/Gifts/ProfileGiftsContainer.java"
-# our gifts go first in the list of the main tab, and are counted for the number of columns
+# our gifts go right after the pinned Telegram ones (first when nothing is pinned), and are counted for the number of columns
 patch(PGC,
       "            final int spanCount = Math.max(1, list == null || list.totalCount == 0 ? 3 : Math.min(3, list.totalCount));\n"
       "            if (list != null) {\n"
       "                int spanCountLeft = 3;\n"
       "                for (TL_stars.SavedStarGift userGift : list.gifts) {\n",
-      "            final java.util.List<com.sofnt.messenger.gifts.app.GiftCardData> sofntCards = (parent.list == list && !isCollection) ? " + SPG + ".cards(parent.dialogId, () -> update(false)) : null;\n"
-      "            final int sofntCount = sofntCards == null ? 0 : sofntCards.size();\n"
+      "            final java.util.List<UItem> sofntItems = (parent.list == list && !isCollection) ? com.sofnt.messenger.ui.SofntGiftCellFactory.profileItems(parent.dialogId, currentAccount, () -> update(false)) : new java.util.ArrayList<UItem>();\n"
+      "            final int sofntCount = sofntItems.size();\n"
       "            final int spanCount = Math.max(1, list == null || list.totalCount + sofntCount == 0 ? 3 : Math.min(3, list.totalCount + sofntCount));\n"
       "            if (list != null) {\n"
       "                int spanCountLeft = 3;\n"
-      "                if (sofntCards != null) {\n"
-      "                    for (com.sofnt.messenger.gifts.app.GiftCardData sofntCard : sofntCards) {\n"
-      "                        items.add(com.sofnt.messenger.ui.SofntGiftCellFactory.asGift(sofntCard));\n"
-      "                        spanCountLeft--;\n"
-      "                        if (spanCountLeft == 0) {\n"
-      "                            spanCountLeft = 3;\n"
-      "                        }\n"
-      "                    }\n"
+      "                boolean sofntPlaced = false;\n"
+      "                for (TL_stars.SavedStarGift userGift : list.gifts) {\n"
+      "                    if (!sofntPlaced && !userGift.pinned_to_top) {\n"
+      "                        sofntPlaced = true;\n"
+      "                        items.addAll(sofntItems);\n"
+      "                        spanCountLeft = 3 - (3 - spanCountLeft + sofntCount) % 3;\n"
+      "                    }\n", "M", skip_if="sofntItems")
+# nothing but pinned gifts (or no Telegram gifts at all): ours close the list
+patch(PGC,
+      "                if (list.loading || !list.endReached) {\n                    for (int i = 0; i < (spanCountLeft <= 0 ? 3 : spanCountLeft); ++i) {\n",
+      "                if (!sofntPlaced) {\n"
+      "                    items.addAll(sofntItems);\n"
+      "                    spanCountLeft = 3 - (3 - spanCountLeft + sofntCount) % 3;\n"
       "                }\n"
-      "                for (TL_stars.SavedStarGift userGift : list.gifts) {\n", "M", skip_if="sofntCards")
-# a tap on one of them opens the SoFNTgram gift sheet
+      "                if (list.loading || !list.endReached) {\n                    for (int i = 0; i < (spanCountLeft <= 0 ? 3 : spanCountLeft); ++i) {\n", "M", skip_if="if (!sofntPlaced) {\n")
+# a tap on one of them opens its sheet; Telegram's actions (pin, transfer...) must never reach a local copy
 patch(PGC,
       "        public void onItemClick(UItem item, View view, int position, float x, float y) {\n"
       "            if (list == null) return;\n",
@@ -591,7 +596,64 @@ patch(PGC,
       "                    update(false);\n"
       "                });\n"
       "                return;\n"
+      "            }\n"
+      "            if (item.object instanceof com.sofnt.messenger.ui.SofntGiftCellFactory.NftGift) {\n"
+      "                if (!reordering) {\n"
+      "                    com.sofnt.messenger.ui.SofntNftSheet.show(parent.fragment, parent.dialogId, (org.telegram.tgnet.tl.TL_stars.TL_starGiftUnique) ((TL_stars.SavedStarGift) item.object).gift, null, () -> update(false));\n"
+      "                }\n"
+      "                return;\n"
       "            }\n", "M", skip_if="SofntGiftSheet.showInstance")
+patch(PGC,
+      "            if (view instanceof GiftSheet.GiftCell && item.object instanceof TL_stars.SavedStarGift) {\n",
+      "            if (item.object instanceof com.sofnt.messenger.ui.SofntGiftCellFactory.NftGift) return false;\n"
+      "            if (view instanceof GiftSheet.GiftCell && item.object instanceof TL_stars.SavedStarGift) {\n", "M", skip_if="NftGift) return false")
+
+# ---------------------------------------------------------------- Telegram collectible gifts added by link (SofntNftSheet)
+SGSH = J + "ui/Stars/StarGiftSheet.java"
+patch(SGSH, "    private TL_stars.TL_starGiftUnique slugStarGift;\n",
+      "    private TL_stars.TL_starGiftUnique slugStarGift;\n"
+      "    // SoFntGram: not 0 = the page of a gift added by link; this user is shown as the owner\n"
+      "    public long sofntHolderId;\n"
+      "    public java.util.ArrayList<TLRPC.User> sofntUsers;\n"
+      "    public Runnable sofntOnChanged;\n\n"
+      "    private void sofntButton() {\n"
+      "        final TL_stars.TL_starGiftUnique gift = getUniqueGift();\n"
+      "        if (sofntHolderId != 0 && gift != null) {\n"
+      "            com.sofnt.messenger.ui.SofntNftSheet.bindButton(this, button, currentAccount, sofntHolderId, gift, sofntUsers, sofntOnChanged);\n"
+      "        }\n"
+      "    }\n", "M", skip_if="sofntHolderId;")
+patch(SGSH, "        this.resale = gift.resell_amount != null && !isMine(",
+      "        this.resale = sofntHolderId == 0 && gift.resell_amount != null && !isMine(", "M")
+patch(SGSH, "        if (resale) {\n            setButtonTextResale(gift);\n            button.setOnClickListener(v -> onBuyPressed());\n        }\n\n        if (firstSet) {\n",
+      "        if (resale) {\n            setButtonTextResale(gift);\n            button.setOnClickListener(v -> onBuyPressed());\n        }\n        sofntButton();\n\n        if (firstSet) {\n", "M")
+patch(SGSH, "        currentPage = new PageTransition(currentPage == null ? PAGE_INFO : currentPage.to, page, 0.0f);\n",
+      "        currentPage = new PageTransition(currentPage == null ? PAGE_INFO : currentPage.to, page, 0.0f);\n"
+      "        if (page == PAGE_INFO) {\n            sofntButton();\n        }\n", "M", skip_if="            sofntButton();\n        }\n")
+patch(SGSH, ".addIf(giftUnique != null && giftUnique.offer_min_stars > 0,",
+      ".addIf(sofntHolderId == 0 && giftUnique != null && giftUnique.offer_min_stars > 0,", "M")
+# the owner row shows the holder of the profile
+patch(SGSH, "        if (!refunded) {\n            if (gift.host_id != null) {\n",
+      "        if (!refunded && sofntHolderId != 0) {\n"
+      "            final long holder = sofntHolderId;\n"
+      "            TableRow row = tableView.addRowUserWithEmojiStatus(getString(R.string.Gift2Owner), currentAccount, holder, () -> openProfile(holder));\n"
+      "            ownerTextView = ((TableView.TableRowContent) row.getChildAt(1)).getChildAt(0);\n"
+      "        } else if (!refunded) {\n            if (gift.host_id != null) {\n", "M")
+# and below the attributes: the real owner (TON wallet or account) and how the gift got here
+DETAILS = "        final TL_stars.starGiftAttributeOriginalDetails details = findAttribute(gift.attributes, TL_stars.starGiftAttributeOriginalDetails.class);\n        if (details != null) {\n"
+patch(SGSH, DETAILS,
+      "        if (sofntHolderId != 0) {\n"
+      "            if (!TextUtils.isEmpty(gift.owner_address)) {\n"
+      "                tableView.addWalletAddressRow(getString(R.string.SofntNftRealOwner), gift.owner_address, () -> {\n"
+      "                    getBulletinFactory().createSimpleBulletin(R.raw.copy, getString(R.string.WalletAddressCopied)).show(false);\n"
+      "                });\n"
+      "            } else if (owner_id != 0) {\n"
+      "                tableView.addRowUser(getString(R.string.SofntNftRealOwner), currentAccount, owner_id, () -> openProfile(owner_id));\n"
+      "            } else if (gift.owner_name != null) {\n"
+      "                tableView.addRow(getString(R.string.SofntNftRealOwner), gift.owner_name);\n"
+      "            }\n"
+      "            tableView.addFullRow(getString(R.string.SofntNftVia));\n"
+      "        }\n" + DETAILS, "M", skip_if="R.string.SofntNftVia")
+
 # the Gifts tab exists when the user has SoFNTgram gifts, even without Telegram ones
 patch(J + "ui/Components/SharedMediaLayout.java",
       "userInfo != null && userInfo.stargifts_count > 0",

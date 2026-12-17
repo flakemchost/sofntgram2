@@ -21,7 +21,6 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
-import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -70,7 +69,7 @@ public final class SofntGiftDialogs {
             if (link == null) {
                 toast(f, R.string.SofntGiftLinkInvalid);
             } else if (link.kind == GiftLink.Kind.TELEGRAM) {
-                Browser.openUrl(context, text.startsWith("tg://") || text.startsWith("http") ? text : "https://" + text); // Telegram opens its own gift
+                SofntNftSheet.open(f, link.slug + "-" + link.number); // preview with "add to profile", nothing is bought
             } else {
                 showLink(f, link);
             }

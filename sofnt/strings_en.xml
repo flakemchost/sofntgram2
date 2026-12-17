@@ -116,6 +116,11 @@
     <string name="SofntGiftSummary">Author: %1$s\nVariants: %2$d\nModels: %3$d, colors: %4$d, patterns: %5$d</string>
     <string name="SofntGiftAuthorYou">You</string>
     <string name="SofntGiftAddToProfile">Add to profile</string>
+    <string name="SofntNftAdd">Add to profile</string>
+    <string name="SofntNftRemove">Remove from profile</string>
+    <string name="SofntNftVia">Added with SoFNTgram. Visible only in SoFNTgram.</string>
+    <string name="SofntNftRealOwner">Real owner</string>
+    <string name="SofntNftLoadFailed">Could not load the gift</string>
     <string name="SofntGiftAdded">Gift added</string>
     <string name="SofntGiftAlreadyAdded">You already have this one</string>
     <string name="SofntGiftSaveFailed">Could not save</string>

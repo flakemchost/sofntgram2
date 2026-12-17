@@ -31,7 +31,7 @@ public final class SofntProfileGifts {
     }
 
     public static int count(long userId) {
-        return instances(userId).size();
+        return instances(userId).size() + SofntNftGifts.count(userId);
     }
 
     /** The collection of a user, newest first. The file is small, so it is read right away the first time. */
