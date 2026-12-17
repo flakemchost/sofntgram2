@@ -1,5 +1,8 @@
 package com.sofnt.messenger.gifts;
 
+import com.sofnt.messenger.gifts.wasm.GiftScript;
+import com.sofnt.messenger.gifts.wasm.GiftSkinFiles;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -45,6 +48,12 @@ public final class GiftZipImport {
      * @param seed    seed for the first shuffle of numbers when the zip has no (usable) numbers.json
      */
     public static Result importZip(InputStream in, LocalGiftRepository repo, GiftImages.ImageProbe probe, boolean replace, long seed) {
+        return importZip(in, repo, probe, null, replace, seed);
+    }
+
+    /** @param checker compiles modules in the sandbox (never runs them), may be null */
+    public static Result importZip(InputStream in, LocalGiftRepository repo, GiftImages.ImageProbe probe,
+                                   GiftSkinFiles.ModuleChecker checker, boolean replace, long seed) {
         List<String> errors = new ArrayList<>();
         Map<String, byte[]> files = readZip(in, errors);
         if (!errors.isEmpty()) {
@@ -56,6 +65,15 @@ public final class GiftZipImport {
         if (giftBytes == null) {
             errors.add("gift_json_missing");
             return new Result(null, errors);
+        }
+        byte[] manifest = files.get("manifest.json"); // optional
+        if (manifest != null) {
+            try {
+                new org.json.JSONObject(new String(manifest, java.nio.charset.StandardCharsets.UTF_8));
+            } catch (org.json.JSONException e) {
+                errors.add("manifest_broken");
+                return new Result(null, errors);
+            }
         }
         Gift g;
         try {
@@ -107,6 +125,18 @@ public final class GiftZipImport {
                 continue;
             }
             toSave.put(key, data);
+
+            try {
+                Map<String, byte[]> extra = GiftSkinFiles.collect(GiftScript.parse(info.extras), files, s.directory + "/",
+                        checker, errors, s.id);
+                if (extra != null) {
+                    for (Map.Entry<String, byte[]> x : extra.entrySet()) {
+                        toSave.put(s.directory + "/" + x.getKey(), x.getValue());
+                    }
+                }
+            } catch (GiftFormatException e) {
+                errors.add("skin_info_broken: " + s.id + " " + e.getMessage());
+            }
         }
         for (Gift.PatternEntry p : g.patterns) {
             if (p.file == null) {

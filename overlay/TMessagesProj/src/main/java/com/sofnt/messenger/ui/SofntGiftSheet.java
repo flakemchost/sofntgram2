@@ -17,6 +17,8 @@ import androidx.core.graphics.ColorUtils;
 import com.sofnt.messenger.gifts.Combo;
 import com.sofnt.messenger.gifts.Gift;
 import com.sofnt.messenger.gifts.GiftEditing;
+import com.sofnt.messenger.gifts.GiftFormatException;
+import com.sofnt.messenger.gifts.wasm.GiftScript;
 import com.sofnt.messenger.gifts.GiftInstance;
 import com.sofnt.messenger.gifts.GiftLink;
 import com.sofnt.messenger.gifts.GiftRarity;
@@ -69,6 +71,8 @@ public final class SofntGiftSheet {
         int issued;             // copies in the collections on this device
         long ownId;
         String problem;         // a text to show instead of the sheet
+        SkinInfo info;
+        GiftScript script;      // null unless the skin has a scene
     }
 
     // ------------------------------------------------------------------ entry points
@@ -149,6 +153,13 @@ public final class SofntGiftSheet {
         d.skin = skin;
         if (skin != null && infos.get(skin.id) != null) {
             d.image = repo.skinCardFile(g.id, skin, infos.get(skin.id));
+            d.info = infos.get(skin.id);
+            try {
+                GiftScript script = GiftScript.parse(d.info.extras);
+                d.script = script != null && script.scene != null ? script : null;
+            } catch (GiftFormatException ignore) {
+                // the card is shown
+            }
         }
         if (d.pattern != null) {
             d.patternFile = repo.patternFile(g.id, d.pattern);
@@ -186,20 +197,29 @@ public final class SofntGiftSheet {
         SofntGiftHeaderView header = new SofntGiftHeaderView(context);
         if (variant) {
             int rgb = d.color == null ? 0 : Color.rgb(d.color.r, d.color.g, d.color.b);
-            header.bind(g.name, d.number, d.skin == null ? "" : d.skin.name, d.color != null, rgb, d.image, d.patternFile);
+            header.bind(g.name, d.number, d.skin == null ? "" : d.skin.name, d.color != null, rgb, d.script == null ? d.image : null, d.patternFile);
         } else {
-            header.bind(g.name, 0, SofntGiftDialogs.author(g.authorId, d.ownId), false, 0, d.image, null);
+            header.bind(g.name, 0, SofntGiftDialogs.author(g.authorId, d.ownId), false, 0, d.script == null ? d.image : null, null);
         }
         headerFrame.addView(header, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        if (d.script != null) {
+            // same place and size as the picture of the header
+            SofntSceneView sceneView = new SofntSceneView(context);
+            sceneView.bind(g.id, d.skin.directory, d.info, d.image);
+            int side = Math.min(Math.round(AndroidUtilities.displaySize.x * 0.52f), AndroidUtilities.dp(190));
+            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(side, side, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            slp.topMargin = AndroidUtilities.dp(30);
+            headerFrame.addView(sceneView, slp);
+        }
         if (variant && inst != null || !variant) {
             ImageView menu = new ImageView(context);
             menu.setScaleType(ImageView.ScaleType.CENTER);
             menu.setImageResource(R.drawable.ic_ab_other);
             menu.setColorFilter(variant && d.color != null ? Color.WHITE : Theme.getColor(Theme.key_dialogTextBlack));
             if (variant) {
-                menu.setOnClickListener(v -> showMenu(f, sheet, g, inst, onChanged));
+                menu.setOnClickListener(v -> showMenu(f, sheet, d, inst, onChanged));
             } else {
-                menu.setOnClickListener(v -> showGiftMenu(f, sheet, g, d.ownId));
+                menu.setOnClickListener(v -> showGiftMenu(f, sheet, d));
             }
             headerFrame.addView(menu, new FrameLayout.LayoutParams(AndroidUtilities.dp(48), AndroidUtilities.dp(48), Gravity.TOP | Gravity.RIGHT));
         }
@@ -309,7 +329,19 @@ public final class SofntGiftSheet {
 
     // ------------------------------------------------------------------ the three dots menu of a gift in the collection
 
-    private static void showMenu(BaseFragment f, BottomSheet sheet, Gift g, GiftInstance inst, Runnable onChanged) {
+    private static void addSkinSettings(BaseFragment f, BottomSheet sheet, Data d, List<CharSequence> labels, List<Runnable> actions) {
+        if (d.script == null) {
+            return;
+        }
+        labels.add(s(R.string.SofntSkinSettingsTitle));
+        actions.add(() -> {
+            sheet.dismiss();
+            SofntSkinDialog.show(f, d.gift.id, d.skin.directory, d.info, d.script, d.image);
+        });
+    }
+
+    private static void showMenu(BaseFragment f, BottomSheet sheet, Data d, GiftInstance inst, Runnable onChanged) {
+        final Gift g = d.gift;
         Context context = f.getParentActivity();
         if (context == null) {
             return;
@@ -327,6 +359,7 @@ public final class SofntGiftSheet {
             labels.add(s(R.string.SofntStatusSet));
             actions.add(() -> SofntGiftStatus.set(account, me, inst, () -> Toast.makeText(context, s(R.string.SofntStatusSetDone), Toast.LENGTH_SHORT).show()));
         }
+        addSkinSettings(f, sheet, d, labels, actions);
         labels.add(s(R.string.SofntGiftRemoveFromCollection));
         actions.add(() -> {
             sheet.dismiss();
@@ -343,7 +376,9 @@ public final class SofntGiftSheet {
     }
 
     /** The three dots of a gift's page: copy the link, and edit when you are the author. */
-    private static void showGiftMenu(BaseFragment f, BottomSheet sheet, Gift g, long own) {
+    private static void showGiftMenu(BaseFragment f, BottomSheet sheet, Data d) {
+        final Gift g = d.gift;
+        final long own = d.ownId;
         Context context = f.getParentActivity();
         if (context == null) {
             return;
@@ -352,6 +387,7 @@ public final class SofntGiftSheet {
         List<Runnable> actions = new ArrayList<>();
         labels.add(s(R.string.SofntSheetCopyLink));
         actions.add(() -> copyLink(context, GiftLink.sofntGiftUrl(g.id)));
+        addSkinSettings(f, sheet, d, labels, actions);
         if (GiftEditing.canEdit(g, own, false)) {
             labels.add(s(R.string.SofntSheetEdit));
             actions.add(() -> {

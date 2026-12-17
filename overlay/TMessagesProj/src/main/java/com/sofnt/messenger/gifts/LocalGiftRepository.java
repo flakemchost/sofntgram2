@@ -1,5 +1,7 @@
 package com.sofnt.messenger.gifts;
 
+import com.sofnt.messenger.gifts.wasm.GiftSkinFiles;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -168,7 +170,7 @@ public final class LocalGiftRepository {
                 }
                 for (Map.Entry<String, byte[]> f : files.entrySet()) {
                     String key = f.getKey();
-                    if (key.contains("..") || !(SKIN_FILE_KEY.matcher(key).matches() || PATTERN_FILE_KEY.matcher(key).matches())) {
+                    if (key.contains("..") || !(SKIN_FILE_KEY.matcher(key).matches() || PATTERN_FILE_KEY.matcher(key).matches() || isSkinExtra(key))) {
                         throw new IOException("bad file name " + key);
                     }
                     File out = new File(tmp, key);
@@ -198,6 +200,28 @@ public final class LocalGiftRepository {
                 if (tmp.exists()) {
                     deleteRecursively(tmp);
                 }
+            }
+        }
+    }
+
+    private static boolean isSkinExtra(String key) {
+        int slash = key.indexOf('/');
+        return slash > 0 && GiftText.isValidId(key.substring(0, slash)) && !key.startsWith("patterns/")
+                && GiftSkinFiles.NAME.matcher(key.substring(slash + 1)).matches()
+                && !key.endsWith("/info.json");
+    }
+
+    /** One extra file of a programmable skin (scene, drawable, module), or null. */
+    public byte[] readSkinExtra(String giftId, String directory, String name) {
+        synchronized (LOCK) {
+            if (!GiftText.isValidId(giftId) || !isSkinExtra(directory + "/" + name)) {
+                return null;
+            }
+            File f = new File(new File(giftDir(giftId), directory), name);
+            try {
+                return f.isFile() && f.length() <= GiftSkinFiles.MAX_PNG_BYTES ? readBytes(f) : null;
+            } catch (IOException e) {
+                return null;
             }
         }
     }

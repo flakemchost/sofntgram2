@@ -1,0 +1,8 @@
+{"elements": [
+  {"id": "core",   "drawable": "drawables/core.svg",      "color": "primary",   "x": 350, "y": 350, "w": 300, "h": 300, "pulse": 0.05},
+  {"id": "outer",  "drawable": "drawables/ring.svg",      "color": "primary",   "x": 80,  "y": 80,  "w": 840, "h": 840, "spin": 18},
+  {"id": "inner",  "drawable": "drawables/ring.svg",      "color": "secondary", "x": 220, "y": 220, "w": 560, "h": 560, "spin": -42, "alpha": 0.7},
+  {"id": "eye",    "drawable": "drawables/eye.svg",       "color": "secondary", "x": 420, "y": 420, "w": 160, "h": 160},
+  {"id": "shards", "drawable": "drawables/fragments.svg", "color": "glitch",    "x": 0,   "y": 0,   "w": 1000, "h": 1000},
+  {"id": "code",   "text": "> solver.exe // NULL",        "color": "primary",   "x": 40,  "y": 930, "w": 920, "h": 60}
+]}

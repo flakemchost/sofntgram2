@@ -791,3 +791,11 @@
     <string name="SofntAnimName_particles">Частицы</string>
     <string name="SofntAnimName_crystal">Кристалл</string>
     <string name="SofntAnimName_slide">Скольжение</string>
+    <string name="SofntSkinSettingsTitle">Настроить скин</string>
+    <string name="SofntSkinReset">Сбросить</string>
+    <string name="SofntSkinStatusRunning">Модуль работает</string>
+    <string name="SofntSkinStatusStopped">Модуль остановлен, скин без логики</string>
+    <string name="SofntSkinStatusNone">Скин без программной логики</string>
+    <string name="SofntSkinStatusUnsupported">Не поддерживается Gift API</string>
+    <string name="SofntSkinStatusBroken">Скин повреждён, показана карточка</string>
+    <string name="SofntErrSkinScript">Ошибка в файлах скина</string>

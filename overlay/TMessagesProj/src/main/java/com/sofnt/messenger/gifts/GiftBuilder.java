@@ -104,7 +104,10 @@ public final class GiftBuilder {
             GiftMedia.Info media = GiftMedia.analyze(s.data);
             String cardFile = "card." + media.type.ext;
             g.skins.add(new Gift.SkinEntry(id, s.name, id));
-            infos.put(id, new SkinInfo(id, s.name, i == 0, cardFile, GiftMedia.cardType(media)));
+            infos.put(id, new SkinInfo(id, s.name, i == 0, cardFile, GiftMedia.cardType(media), s.extras));
+            for (Map.Entry<String, byte[]> x : s.extraFiles.entrySet()) {
+                files.put(id + "/" + x.getKey(), x.getValue());
+            }
             files.put(id + "/" + cardFile, s.data);
         }
 

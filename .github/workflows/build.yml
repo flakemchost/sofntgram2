@@ -94,6 +94,7 @@ jobs:
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_scene_theme.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_anim.sh
           sh sofnt/tests/run_bubbles.sh
+          JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_skins.sh
           sh sofnt/tests/run_fonts.sh
 
       - name: Android SDK (versions that exteraGram needs)
@@ -192,6 +193,17 @@ jobs:
           cd sofnt/resvg-jni
           cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/eg/TMessagesProj/jniLibs" build --release
           ls -la "$GITHUB_WORKSPACE/eg/TMessagesProj/jniLibs/arm64-v8a" || true
+
+      # Gift Sandbox (wasmi). Its tests must pass; if the Android build of the library fails, skins run without logic.
+      - name: gift sandbox tests
+        run: cargo test --manifest-path sofnt/giftwasm-jni/Cargo.toml
+
+      - name: build libsofntgiftwasm.so
+        continue-on-error: true
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          cd sofnt/giftwasm-jni
+          cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/eg/TMessagesProj/jniLibs" build --release
 
       - name: build
         working-directory: eg

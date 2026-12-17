@@ -1,0 +1,16 @@
+{
+  "id": "absolute-solver",
+  "name": "Absolute Solver",
+  "default": true,
+  "card": {"file": "card.png", "type": "image"},
+  "scene": "animation.json",
+  "runtime": {"type": "wasm", "entry": "interact.wasm", "source": "interact.wat", "api_version": "1.0"},
+  "colors": {
+    "primary": {"default": "#E7C52B", "customizable": true},
+    "secondary": {"default": "#FFFFFF", "customizable": true},
+    "glitch": {"default": "#FF3030", "customizable": false}
+  },
+  "params": {
+    "intensity": {"default": 0.5, "min": 0, "max": 1}
+  }
+}

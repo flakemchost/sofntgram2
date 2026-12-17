@@ -791,3 +791,11 @@
     <string name="SofntAnimName_particles">Particles</string>
     <string name="SofntAnimName_crystal">Crystal</string>
     <string name="SofntAnimName_slide">Slide</string>
+    <string name="SofntSkinSettingsTitle">Customize skin</string>
+    <string name="SofntSkinReset">Reset</string>
+    <string name="SofntSkinStatusRunning">Module is running</string>
+    <string name="SofntSkinStatusStopped">Module stopped, skin runs without logic</string>
+    <string name="SofntSkinStatusNone">Skin has no program logic</string>
+    <string name="SofntSkinStatusUnsupported">Unsupported Gift API</string>
+    <string name="SofntSkinStatusBroken">Skin is damaged, showing the card</string>
+    <string name="SofntErrSkinScript">Error in the skin files</string>

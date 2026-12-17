@@ -1,0 +1,9 @@
+{
+  "id": "absolute-solver",
+  "name": "Absolute Solver",
+  "author": {"id": 1},
+  "created_at": 1797465600,
+  "colors": [{"id": "black", "name": "Black", "rgb": [20, 18, 24]}],
+  "skins": [{"id": "absolute-solver", "name": "Absolute Solver", "directory": "absolute-solver"}],
+  "patterns": [{"id": "none", "name": "None", "file": null}]
+}

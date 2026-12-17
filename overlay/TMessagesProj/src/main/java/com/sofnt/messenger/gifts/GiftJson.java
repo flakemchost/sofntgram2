@@ -16,6 +16,7 @@ public final class GiftJson {
     private GiftJson() {}
 
     private static final int VERSION = 1;
+    private static final String[] EXTRA_KEYS = {"scene", "runtime", "colors", "params"};
 
     // ------------------------------------------------------------------ gift.json
 
@@ -98,7 +99,12 @@ public final class GiftJson {
             if (card == null) {
                 throw new GiftFormatException("info.json: card is missing");
             }
-            return new SkinInfo(str(o, "id"), str(o, "name"), o.optBoolean("default", false), str(card, "file"), str(card, "type"));
+            JSONObject extras = new JSONObject();
+            for (String key : EXTRA_KEYS) {
+                if (o.has(key)) extras.put(key, o.get(key));
+            }
+            return new SkinInfo(str(o, "id"), str(o, "name"), o.optBoolean("default", false), str(card, "file"), str(card, "type"),
+                    extras.length() == 0 ? null : extras.toString());
         } catch (JSONException e) {
             throw new GiftFormatException("info.json: " + e.getMessage());
         }
@@ -111,6 +117,12 @@ public final class GiftJson {
             o.put("name", s.name);
             o.put("default", s.isDefault);
             o.put("card", new JSONObject().put("file", s.cardFile).put("type", s.cardType));
+            if (s.extras != null) {
+                JSONObject extras = new JSONObject(s.extras);
+                for (String key : EXTRA_KEYS) {
+                    if (extras.has(key)) o.put(key, extras.get(key));
+                }
+            }
             return o.toString(2);
         } catch (JSONException e) {
             throw new IllegalStateException(e);

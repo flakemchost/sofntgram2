@@ -1,5 +1,8 @@
 package com.sofnt.messenger.gifts;
 
+import com.sofnt.messenger.gifts.wasm.GiftScene;
+import com.sofnt.messenger.gifts.wasm.GiftScript;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,7 +56,10 @@ public final class GiftEditing {
             if (data == null) {
                 throw new IOException("picture of skin " + s.id + " is missing");
             }
-            d.skins.add(new GiftDraft.Skin(s.id, s.name, data));
+            GiftDraft.Skin skin = new GiftDraft.Skin(s.id, s.name, data);
+            skin.extras = info.extras;
+            readExtras(repo, g.id, s.directory, skin);
+            d.skins.add(skin);
         }
         for (Gift.ColorEntry c : g.colors) {
             d.colors.add(new GiftDraft.ColorOption(c.id, c.name, c.r, c.g, c.b));
@@ -69,6 +75,37 @@ public final class GiftEditing {
             d.patterns.add(new GiftDraft.PatternOption(p.id, p.name, data));
         }
         return d;
+    }
+
+    private static void readExtras(LocalGiftRepository repo, String giftId, String dir, GiftDraft.Skin skin) throws IOException {
+        try {
+            GiftScript script = GiftScript.parse(skin.extras);
+            if (script == null || script.scene == null) {
+                return;
+            }
+            byte[] scene = repo.readSkinExtra(giftId, dir, script.scene);
+            if (scene == null) {
+                throw new IOException("scene is missing");
+            }
+            skin.extraFiles.put(script.scene, scene);
+            for (GiftScene.Element e : GiftScene.parse(new String(scene, java.nio.charset.StandardCharsets.UTF_8)).elements) {
+                if (e.drawable != null) {
+                    byte[] d = repo.readSkinExtra(giftId, dir, e.drawable);
+                    if (d == null) {
+                        throw new IOException(e.drawable + " is missing");
+                    }
+                    skin.extraFiles.put(e.drawable, d);
+                }
+            }
+            for (String name : new String[]{script.source, script.entry}) {
+                byte[] m = name == null ? null : repo.readSkinExtra(giftId, dir, name);
+                if (m != null) {
+                    skin.extraFiles.put(name, m);
+                }
+            }
+        } catch (GiftFormatException e) {
+            throw new IOException(e.getMessage());
+        }
     }
 
     /**

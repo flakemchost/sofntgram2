@@ -777,4 +777,21 @@ exec(compile(read(os.path.join(here, "hooks_scene3d.py")), "hooks_scene3d.py", "
 # ---------------------------------------------------------------- interface animations (FR-23): typing indicator, .fntanim, "Apply?" window
 exec(compile(read(os.path.join(here, "hooks_anim.py")), "hooks_anim.py", "exec"))
 
+# ---------------------------------------------------------------- Gift Sandbox: isolated process for skin modules (Gift API 1.0)
+AL = J + "messenger/ApplicationLoader.java"
+patch(AL, "        super.attachBaseContext(base);\n",
+      "        super.attachBaseContext(base);\n        if (com.sofnt.messenger.gifts.wasm.app.SofntWasmService.isSandboxProcess()) return;\n",
+      "M", skip_if="SofntWasmService.isSandboxProcess()) return;\n        com")
+patch(AL, "        super.onCreate();\n        if (AppProcess.isPluginAnalyzer()) {",
+      "        super.onCreate();\n        if (com.sofnt.messenger.gifts.wasm.app.SofntWasmService.isSandboxProcess()) {\n            return;\n        }\n        if (AppProcess.isPluginAnalyzer()) {",
+      "M")
+MFG = "TMessagesProj/src/main/AndroidManifest.xml"
+mfg = read(MFG)
+if "SofntWasmService" not in mfg:
+    head, sep, tail = mfg.rpartition("</application>")
+    if not sep:
+        sys.exit("prepare: no </application> in the manifest")
+    write(MFG, head + '    <!-- sofnt: sandbox of gift skin modules -->\n    <service\n        android:name="com.sofnt.messenger.gifts.wasm.app.SofntWasmService"\n'
+          '        android:exported="false"\n        android:isolatedProcess="true"\n        android:process=":sofntwasm" />\n\n    ' + sep + tail)
+
 print("prepare: done")

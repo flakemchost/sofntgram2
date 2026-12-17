@@ -24,6 +24,9 @@ public final class GiftDraft {
         public byte[] data;   // PNG, GIF, WebP, TGS or RIV file
         public String format; // "PNG", "GIF", "WEBP", "TGS", "RIV", or "?" when the file is not recognised
         public boolean animated;
+        /** The programmable part of an existing skin: kept as it is when the gift is edited. */
+        public String extras;
+        public final java.util.Map<String, byte[]> extraFiles = new java.util.LinkedHashMap<>();
 
         public Skin(String name, byte[] data) {
             this(null, name, data);
@@ -40,7 +43,10 @@ public final class GiftDraft {
 
         /** The same skin (same id and name) with another picture. */
         public Skin withData(byte[] newData) {
-            return new Skin(id, name, newData);
+            Skin s = new Skin(id, name, newData);
+            s.extras = extras;
+            s.extraFiles.putAll(extraFiles);
+            return s;
         }
     }
 

@@ -356,7 +356,8 @@ public class SofntGiftsActivity extends BaseFragment {
                 if (in == null) {
                     failure = "zip_unreadable";
                 } else {
-                    result = GiftZipImport.importZip(in, SofntGifts.repo(), SofntGifts.PROBE, false, new SecureRandom().nextLong());
+                    result = GiftZipImport.importZip(in, SofntGifts.repo(), SofntGifts.PROBE,
+                            com.sofnt.messenger.gifts.wasm.app.SofntWasmClient.CHECKER, false, new SecureRandom().nextLong());
                 }
             } catch (Exception e) {
                 failure = "zip_unreadable";

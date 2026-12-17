@@ -65,6 +65,15 @@ public final class SofntGiftErrors {
             case "combinations_too_many":
                 res = R.string.SofntErrCombos;
                 break;
+            case "scene_missing_or_big":
+            case "scene_broken":
+            case "scene_unknown_color":
+            case "drawable_invalid":
+            case "module_missing_or_big":
+            case "module_invalid":
+            case "manifest_broken":
+                res = R.string.SofntErrSkinScript;
+                return LocaleController.getString(res) + " (" + code + ")";
             default:
                 return code;
         }
