@@ -53,6 +53,21 @@ for folder, snippet in (("values", "strings_en.xml"), ("values-ru", "strings_ru.
         i = text.rindex("</resources>")
         write(target, text[:i] + "    <!-- SoFntGram -->\n" + add + text[i:])
 
+    else:
+        # A local tree already prepared before FR-29/30 still needs the new resources.
+        for line in read(os.path.join(here, snippet)).splitlines():
+            match = re.match(r'\s*<string name="(SofntLook\w+|sofnt_menu_design_statusbar_desc)">', line)
+            if not match:
+                continue
+            key = match.group(1)
+            if 'name="' + key + '"' not in text:
+                i = text.rindex("</resources>")
+                text = text[:i] + line + "\n" + text[i:]
+            elif key == "sofnt_menu_design_statusbar_desc":
+                text = re.sub(r'<string name="' + key + r'">[^<]*</string>', lambda _: line.strip(), text)
+        if text != read(target):
+            write(target, text)
+
 # 1. application id
 sub_once("gradle.properties", r"^APP_PACKAGE=.*$", "APP_PACKAGE=" + PACKAGE, re.M)
 
@@ -771,6 +786,9 @@ exec(compile(read(os.path.join(here, "hooks_scene3d.py")), "hooks_scene3d.py", "
 
 # ---------------------------------------------------------------- interface animations (FR-23): typing indicator, .fntanim, "Apply?" window
 exec(compile(read(os.path.join(here, "hooks_anim.py")), "hooks_anim.py", "exec"))
+
+import appearance
+appearance.install(J, patch)
 
 import profile_gifts
 profile_gifts.install(J, patch)

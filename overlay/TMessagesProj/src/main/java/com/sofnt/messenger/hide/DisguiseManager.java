@@ -20,8 +20,8 @@ import androidx.core.app.NotificationManagerCompat;
 import com.sofnt.messenger.SofntConfig;
 import com.sofnt.messenger.SofntKeys;
 
-import com.exteragram.messenger.appicons.AppIcon;
-import com.exteragram.messenger.appicons.AppIconController;
+import com.sofnt.messenger.appearance.LauncherPack;
+import com.sofnt.messenger.appearance.PersonalIcon;
 
 import org.telegram.messenger.ApplicationLoader;
 
@@ -170,6 +170,7 @@ public final class DisguiseManager {
     public static void applyToActivity(Activity activity) {
         try {
             if (!isEnabled()) {
+                PersonalIcon.recent(activity);
                 return;
             }
             App app = current(activity);
@@ -284,18 +285,6 @@ public final class DisguiseManager {
 
     /** Hides or shows the real launcher icon. Hide only after the disguise shortcut is on the home screen. */
     public static void setLauncherIconVisible(Context context, boolean visible) {
-        PackageManager pm = context.getPackageManager();
-        // exteraGram keeps every launcher icon as an activity-alias described by AppIconController: all of them go off to hide
-        // the icon, and the one the user had chosen (the default when unknown) comes back
-        final AppIcon back = visible ? AppIconController.getSelectedIcon() : null;
-        for (AppIcon icon : AppIconController.getAllIcons()) {
-            boolean wanted = visible && icon == back;
-            try {
-                pm.setComponentEnabledSetting(icon.getComponentName(context), wanted ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
-            } catch (Throwable ignore) {
-                // an alias that does not exist in this build
-            }
-        }
-        SofntConfig.put(SofntKeys.HIDE_ICON_HIDDEN, !visible);
+        LauncherPack.setVisible(context, visible);
     }
 }

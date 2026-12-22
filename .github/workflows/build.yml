@@ -99,6 +99,7 @@ jobs:
           sh sofnt/tests/run_svg.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_skins.sh
           sh sofnt/tests/run_fonts.sh
+          JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_appearance.sh
 
       - name: Android SDK (versions that exteraGram needs)
         run: |

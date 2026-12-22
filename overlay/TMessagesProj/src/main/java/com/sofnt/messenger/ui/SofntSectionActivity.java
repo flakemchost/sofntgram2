@@ -187,6 +187,7 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 themeAutoRow = rowCount++;
                 themeInfoRow = rowCount++;
                 break;
+            case "design_statusbar":
             case "design_wallpapers":
             case "design_fonts":
             case "design_parallax":

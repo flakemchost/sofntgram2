@@ -113,6 +113,10 @@ public class SofntMenuActivity extends BaseFragment implements NotificationCente
             presentFragment(new SofntThemesActivity());
             return;
         }
+        if ("design_statusbar".equals(child.section)) {
+            presentFragment(new SofntAppearanceActivity());
+            return;
+        }
         if ("design_wallpapers".equals(child.section)) {
             presentFragment(new SofntThemeWallpaperActivity());
             return;

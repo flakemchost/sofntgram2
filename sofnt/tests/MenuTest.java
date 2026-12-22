@@ -71,7 +71,7 @@ public class MenuTest {
         while (m.find()) {
             check(sections.contains(m.group(1)), "section " + m.group(1) + " is in the menu tree");
         }
-        check(sections.size() == 17, "17 screens with working settings: " + sections.size());
+        check(sections.size() == 18, "18 screens with working settings: " + sections.size());
 
         // Spotify / AI keys live only under Integrations (no duplicates anywhere else)
         for (SofntMenuNode n : all) {

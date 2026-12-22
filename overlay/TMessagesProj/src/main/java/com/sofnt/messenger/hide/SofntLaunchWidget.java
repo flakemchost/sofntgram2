@@ -34,6 +34,8 @@ public class SofntLaunchWidget extends AppWidgetProvider {
                 if (app != null) {
                     icon = DisguiseManager.bitmap(DisguiseManager.icon(context, app), 192);
                 }
+            } else {
+                icon = com.sofnt.messenger.appearance.PersonalIcon.picture(context);
             }
             if (icon != null) {
                 views.setImageViewBitmap(R.id.sofnt_widget_icon, icon);

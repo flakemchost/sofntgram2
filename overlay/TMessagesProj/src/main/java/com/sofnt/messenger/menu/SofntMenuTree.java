@@ -41,7 +41,7 @@ public final class SofntMenuTree {
                 sub("design.parallax", "design_parallax"),
                 sub("design.sidebar", null),
                 sub("design.profiles", null),
-                sub("design.statusbar", null),
+                sub("design.statusbar", "design_statusbar"),
                 sub("design.editor", null),
                 sub("design.generator", null),
                 sub("design.reactive", "design_reactive"),
