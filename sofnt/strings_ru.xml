@@ -247,7 +247,7 @@
     <string name="sofnt_menu_profile_title">Профиль</string>
     <string name="sofnt_menu_profile_desc">Данные, подарки, балансы и оформление</string>
     <string name="sofnt_menu_profile_mydata_title">Мои данные</string>
-    <string name="sofnt_menu_profile_mydata_desc">Номер, юзернеймы, плашки</string>
+    <string name="sofnt_menu_profile_mydata_desc">Номер, юзернеймы, соцсети и бейджи</string>
     <string name="sofnt_menu_profile_gifts_title">Подарки</string>
     <string name="sofnt_menu_profile_gifts_desc">Мои подарки, редактор, отправка</string>
     <string name="sofnt_menu_profile_balances_title">Балансы</string>
@@ -822,3 +822,11 @@
     <string name="SofntLookNoPin">Лаунчер не принял ярлык. Можно добавить виджет SoFntGram.</string>
     <string name="SofntLookBadPhoto">Выбери изображение до 8 МБ и до 8192 пикселей по каждой стороне.</string>
     <string name="SofntLookLauncherError">Не удалось сменить значок в лаунчере.</string>
+
+    <string name="SofntExtraLinks">Соцсети</string>
+    <string name="SofntExtraBadges">Бейджи</string>
+    <string name="SofntExtraLinksHelp">Вставьте до 8 разных HTTPS-ссылок, по одной в строке. Можно указать название до 32 символов, например GitHub | https://github.com/name. Для удаления сотрите строку.</string>
+    <string name="SofntExtraBadgesHelp">До 8 разных бейджей по 32 символа. Введите текст или эмодзи, каждый бейдж с новой строки. Меняйте порядок строк или стирайте их для удаления.</string>
+    <string name="SofntExtraInvalid">Проверьте формат, длину и повторы строк.</string>
+    <string name="SofntExtraOpen">Открыть</string>
+    <string name="SofntExtraFailed">Не удалось открыть ссылку</string>

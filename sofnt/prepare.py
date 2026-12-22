@@ -56,7 +56,7 @@ for folder, snippet in (("values", "strings_en.xml"), ("values-ru", "strings_ru.
     else:
         # A local tree already prepared before FR-29/30 still needs the new resources.
         for line in read(os.path.join(here, snippet)).splitlines():
-            match = re.match(r'\s*<string name="(SofntLook\w+|sofnt_menu_design_statusbar_desc)">', line)
+            match = re.match(r'\s*<string name="(SofntLook\w+|SofntExtra\w+|sofnt_menu_design_statusbar_desc)">', line)
             if not match:
                 continue
             key = match.group(1)
@@ -203,6 +203,9 @@ patch(PA, "                        } else if (user != null && user.phone != null
       "                        } else {\n                            value = LocaleController.getString(R.string.NumberUnknown);\n                        }\n", M)
 patch(PA, "                        TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();\n                        String value;\n                        if (ExteraConfig.getHidePhoneNumber()) {\n                            value = LocaleController.getString(R.string.MobileHidden);\n",
       "                        TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();\n                        String value;\n                        DisplayResolver.Value shownNumber = null;\n                        if (ExteraConfig.getHidePhoneNumber()) {\n                            value = LocaleController.getString(R.string.MobileHidden);\n", M, skip_if="DisplayResolver.Value shownNumber = null;")
+
+import profile_extras
+profile_extras.install(PA, patch)
 
 # tap on a changed value opens the SoFntGram sheet; holding the own number or username offers to change it
 patch(PA, "            } else {\n                processOnClickOrPress(position, view, x, y);\n            }\n        });\n\n        listView.setOnItemLongClickListener(",

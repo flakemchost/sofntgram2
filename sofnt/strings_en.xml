@@ -247,7 +247,7 @@
     <string name="sofnt_menu_profile_title">Profile</string>
     <string name="sofnt_menu_profile_desc">Your data, gifts, balances and look</string>
     <string name="sofnt_menu_profile_mydata_title">My data</string>
-    <string name="sofnt_menu_profile_mydata_desc">Number, usernames, badges</string>
+    <string name="sofnt_menu_profile_mydata_desc">Number, usernames, social links and badges</string>
     <string name="sofnt_menu_profile_gifts_title">Gifts</string>
     <string name="sofnt_menu_profile_gifts_desc">My gifts, editor, sending</string>
     <string name="sofnt_menu_profile_balances_title">Balances</string>
@@ -822,3 +822,11 @@
     <string name="SofntLookNoPin">Shortcut unavailable. Try adding the SoFntGram widget.</string>
     <string name="SofntLookBadPhoto">Choose an image up to 8 MB and up to 8192 pixels per side.</string>
     <string name="SofntLookLauncherError">Could not change the launcher icon.</string>
+
+    <string name="SofntExtraLinks">Social links</string>
+    <string name="SofntExtraBadges">Badges</string>
+    <string name="SofntExtraLinksHelp">Paste up to 8 distinct HTTPS links, one per line. Optional label up to 32 characters, e.g. GitHub | https://github.com/name. Delete a line to remove it.</string>
+    <string name="SofntExtraBadgesHelp">Up to 8 distinct badges of 32 characters each. Enter text or emoji, one badge per line. Move or delete lines to reorder or remove badges.</string>
+    <string name="SofntExtraInvalid">Check format, length and duplicate entries.</string>
+    <string name="SofntExtraOpen">Open</string>
+    <string name="SofntExtraFailed">Could not open link</string>
