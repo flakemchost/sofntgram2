@@ -17,11 +17,14 @@ public final class GiftCardData {
     public int number;
     public boolean backdrop;
     public int rgb;
+    public String giftId, directory;
+    public SkinInfo info;
     public File image;
     public File pattern;
 
     private GiftCardData(GiftInstance instance) {
         this.instance = instance;
+        this.giftId = instance.giftId;
         this.number = instance.number;
         this.name = instance.giftId;
     }
@@ -39,6 +42,8 @@ public final class GiftCardData {
         Map<String, SkinInfo> infos = repo.readSkinInfos(g);
         for (Gift.SkinEntry s : g.skins) {
             if (s.id.equals(combo.skin) && infos.get(s.id) != null) {
+                c.directory = s.directory;
+                c.info = infos.get(s.id);
                 c.image = repo.skinCardFile(g.id, s, infos.get(s.id));
             }
         }

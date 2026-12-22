@@ -5,6 +5,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 import com.sofnt.messenger.gifts.app.GiftCardData;
+import com.sofnt.messenger.gifts.app.SofntCollectibles;
 import com.sofnt.messenger.gifts.app.SofntNftGifts;
 import com.sofnt.messenger.gifts.app.SofntProfileGifts;
 
@@ -53,6 +54,8 @@ public final class SofntGiftCellFactory extends UItem.UItemFactory<SofntGiftCell
         GiftCardData c = (GiftCardData) item.object2;
         long own = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
         ((Cell) view).card.bind(c.name, SofntGiftDialogs.author(c.authorId, own), c.number, c.backdrop, c.rgb, c.image, c.pattern);
+        ((Cell) view).card.pinned = SofntCollectibles.pinned(own, SofntCollectibles.key(c.instance));
+        ((Cell) view).card.scene(c.giftId, c.directory, c.info);
     }
 
     /** A Telegram gift added by link, drawn by Telegram's own cell. The class marks it as local. */
@@ -83,7 +86,21 @@ public final class SofntGiftCellFactory extends UItem.UItemFactory<SofntGiftCell
                 items.add(asNft(nfts.get(n++)));
             }
         }
+        if (userId == UserConfig.getInstance(account).getClientUserId()) {
+            java.util.Collections.sort(items, (x, y) -> Boolean.compare(pinned(userId, y), pinned(userId, x)));
+        }
         return items;
+    }
+
+    private static boolean pinned(long uid, UItem item) {
+        if (item.object2 instanceof GiftCardData) {
+            return SofntCollectibles.pinned(uid, SofntCollectibles.key(((GiftCardData) item.object2).instance));
+        }
+        if (item.object instanceof NftGift) {
+            return SofntCollectibles.pinned(uid, SofntCollectibles.linkedKey(
+                    (TL_stars.TL_starGiftUnique) ((NftGift) item.object).gift));
+        }
+        return false;
     }
 
     /** object is the copy (it is what a click gets), object2 is what the card draws. One cell wide, three in a row. */

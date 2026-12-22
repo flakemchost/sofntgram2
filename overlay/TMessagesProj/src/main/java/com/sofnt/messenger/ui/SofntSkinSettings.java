@@ -11,7 +11,7 @@ import org.telegram.messenger.ApplicationLoader;
 final class SofntSkinSettings {
     private SofntSkinSettings() {}
 
-    private static SharedPreferences prefs() {
+    static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences("sofnt_gift_skin", Context.MODE_PRIVATE);
     }
 

@@ -13,24 +13,25 @@ import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 
-import com.sofnt.messenger.bubbles.SofntResvg;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
 import com.sofnt.messenger.gifts.SkinInfo;
 import com.sofnt.messenger.gifts.app.SofntGifts;
-import com.sofnt.messenger.gifts.wasm.DrawablePlan;
 import com.sofnt.messenger.gifts.wasm.GiftCommands;
 import com.sofnt.messenger.gifts.wasm.GiftScene;
 import com.sofnt.messenger.gifts.wasm.GiftScript;
 import com.sofnt.messenger.gifts.wasm.GiftSkinFiles;
+import com.sofnt.messenger.gifts.wasm.SvgRender;
+import com.sofnt.messenger.gifts.wasm.app.SofntSvgClient;
 import com.sofnt.messenger.gifts.wasm.app.SofntWasmClient;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
-import org.telegram.messenger.Utilities;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * The only thing that draws a programmable skin. Everything is clipped to its own square; the module only sends
@@ -38,6 +39,32 @@ import java.nio.charset.StandardCharsets;
  * and without a scene the card picture is shown.
  */
 public class SofntSceneView extends View {
+    private boolean miniature, reserved;
+    // Keep two of the eight native slots available for the sheet and its editor.
+    private static int thumbnails;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener settings =
+            (prefs, changed) -> {
+                if (this.key != null && (changed == null || changed.startsWith(this.key + "/"))) reloadSettings();
+            };
+
+    public static SofntSceneView thumbnail(Context context, String id, String dir, SkinInfo info, File card) {
+        if (info == null || dir == null || id == null) return null;
+        try {
+            GiftScript parsed = GiftScript.parse(info.extras);
+            if (parsed == null || parsed.scene == null) return null;
+        } catch (Exception ignored) {
+            return null;
+        }
+        SofntSceneView view = new SofntSceneView(context);
+        view.miniature = true;
+        view.bind(id, dir, info, card);
+        return view;
+    }
+
+    public boolean ready() {
+        return scene != null || cardBitmap != null;
+    }
+
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
 
@@ -52,10 +79,12 @@ public class SofntSceneView extends View {
     private int sourceKind;
     private float[] pendingTap;
 
+    private static final ExecutorService LOAD = Executors.newSingleThreadExecutor();
+    private volatile int session;
+
     // main thread only
     private SofntWasmClient.Module module;
     private GiftCommands.Frame frame;
-    private int session;
     private boolean busy, running;
     private boolean again;
     private int[] colors;
@@ -106,13 +135,17 @@ public class SofntSceneView extends View {
     }
 
     private void startScene() {
-        if (info == null || running) return;
+        if (info == null || running || (miniature && (!isShown() || getWindowVisibility() != VISIBLE))) return;
         running = true;
         final int mine = ++session;
         final String gift = giftId, dir = directory;
         final SkinInfo skin = info;
         final File cardFile = card;
-        Utilities.globalQueue.postRunnable(() -> {
+        Context context = getContext().getApplicationContext();
+        final int resolution = miniature ? 192 : SvgRender.SIDE;
+        LOAD.execute(() -> {
+            if (mine != session) return;
+            SofntSvgClient svg = new SofntSvgClient(context);
             GiftScript sc = null;
             GiftScene sn = null;
             Bitmap[] bm = null;
@@ -122,7 +155,26 @@ public class SofntSceneView extends View {
                 LocalGiftRepository repo = SofntGifts.repo();
                 sc = GiftScript.parse(skin.extras);
                 sn = GiftScene.parse(new String(repo.readSkinExtra(gift, dir, sc.scene), StandardCharsets.UTF_8));
-                bm = decode(sn, name -> repo.readSkinExtra(gift, dir, name));
+                bm = new Bitmap[sn.elements.size()];
+                long pixels = 0;
+                for (int i = 0; i < bm.length; i++) {
+                    if (mine != session) return;
+                    GiftScene.Element e = sn.elements.get(i);
+                    if (e.drawable == null) continue;
+                    byte[] data = repo.readSkinExtra(gift, dir, e.drawable);
+                    int w = Math.max(1, Math.min(resolution, Math.round(e.w * resolution / 1024f))), h = Math.max(1, Math.min(resolution, Math.round(e.h * resolution / 1024f)));
+                    pixels += (long) w * h;
+                    if (pixels > 4_000_000 || data == null) continue; // at most 16 MB of bitmaps for one gift
+                    if (miniature && !e.drawable.endsWith(".svg")) {
+                        BitmapFactory.Options opts = new BitmapFactory.Options();
+                        opts.inSampleSize = 2;
+                        bm[i] = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+                        continue;
+                    }
+                    bm[i] = e.drawable.endsWith(".svg")
+                            ? svg.render(data, w, h)
+                            : BitmapFactory.decodeByteArray(data, 0, data.length);
+                }
                 if (sc.hasRuntime() && sc.apiSupported()) {
                     String file = sc.moduleFile();
                     src = repo.readSkinExtra(gift, dir, file);
@@ -134,6 +186,8 @@ public class SofntSceneView extends View {
                 }
             } catch (Exception e) {
                 sn = null;
+            } finally {
+                svg.finish();
             }
             Bitmap fallback = null;
             if (sn == null && cardFile != null) {
@@ -153,6 +207,7 @@ public class SofntSceneView extends View {
                 source = fsrc;
                 sourceKind = fkind;
                 cardBitmap = fcard;
+                if (miniature && statusListener != null) statusListener.run();
                 if (scene == null) {
                     setStatus(s(R.string.SofntSkinStatusBroken));
                 } else {
@@ -169,32 +224,19 @@ public class SofntSceneView extends View {
         });
     }
 
-    /** One bitmap per file, within the budget of DrawablePlan; elements share it. */
-    private static Bitmap[] decode(GiftScene scene, DrawablePlan.Source source) {
-        DrawablePlan.Plan plan = DrawablePlan.of(scene, source);
-        java.util.Map<String, Bitmap> done = new java.util.HashMap<>();
-        for (java.util.Map.Entry<String, int[]> x : plan.sizes.entrySet()) {
-            byte[] data = source.get(x.getKey());
-            if (data == null) continue;
-            if (x.getKey().endsWith(".svg")) {
-                done.put(x.getKey(), SofntResvg.render(new String(data, StandardCharsets.UTF_8), x.getValue()[0], x.getValue()[1]));
-                continue;
-            }
-            // the file may not be the one that was imported: ask the decoder for the size before it allocates
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            BitmapFactory.decodeByteArray(data, 0, data.length, o);
-            if (o.outWidth != x.getValue()[0] || o.outHeight != x.getValue()[1]) continue;
-            done.put(x.getKey(), BitmapFactory.decodeByteArray(data, 0, data.length));
-        }
-        Bitmap[] out = new Bitmap[scene.elements.size()];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = done.get(scene.elements.get(i).drawable);
-        }
-        return out;
-    }
+    private final Runnable retryOpen = () -> {
+        if (running && module == null && source != null) openModule(session);
+    };
 
     private void openModule(int mine) {
+        if (miniature) {
+            if (thumbnails >= 6) {
+                postDelayed(retryOpen, 1000);
+                return;
+            }
+            thumbnails++;
+            reserved = true;
+        }
         final byte[] src = source;
         final int kind = sourceKind;
         SofntWasmClient.EXECUTOR.execute(() -> {
@@ -209,6 +251,7 @@ public class SofntSceneView extends View {
                     setStatus(s(R.string.SofntSkinStatusRunning) + " · Gift API " + script.apiVersion);
                     ask(-1, 0, 0);
                 } else {
+                    releaseSlot();
                     setStatus(s(R.string.SofntSkinStatusStopped) + ": " + m.error);
                 }
             });
@@ -257,7 +300,16 @@ public class SofntSceneView extends View {
         });
     }
 
+    private void releaseSlot() {
+        if (reserved) {
+            reserved = false;
+            thumbnails--;
+        }
+    }
+
     private void stopScene() {
+        removeCallbacks(retryOpen);
+        releaseSlot();
         session++;
         running = false;
         busy = false;
@@ -272,11 +324,13 @@ public class SofntSceneView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        SofntSkinSettings.prefs().registerOnSharedPreferenceChangeListener(settings);
         startScene();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        SofntSkinSettings.prefs().unregisterOnSharedPreferenceChangeListener(settings);
         stopScene();
         super.onDetachedFromWindow();
     }
@@ -289,7 +343,17 @@ public class SofntSceneView extends View {
     }
 
     @Override
+    public void onVisibilityAggregated(boolean visible) {
+        super.onVisibilityAggregated(visible);
+        if (miniature && isAttachedToWindow()) {
+            if (visible) startScene();
+            else stopScene();
+        }
+    }
+
+    @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (miniature) return false;
         if (module == null || getWidth() == 0) return super.onTouchEvent(event);
         if (event.getAction() == MotionEvent.ACTION_UP) {
             float side = Math.min(getWidth(), getHeight());

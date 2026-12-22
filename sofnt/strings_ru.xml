@@ -216,6 +216,9 @@
     <string name="SofntReportDuplicate">Ты уже жаловался на это, жалоба ждёт отправки.</string>
     <string name="SofntReportLimit">Слишком много жалоб за сутки. Попробуй завтра.</string>
     <string name="SofntReportFailed">Не удалось сохранить жалобу</string>
+    <string name="SofntPin">Закрепить в профиле</string>
+    <string name="SofntUnpin">Открепить от профиля</string>
+    <string name="SofntPinLimit">Все места заняты. Сначала открепи один из подарков.</string>
     <string name="SofntStatusSet">Сделать статусом рядом с именем</string>
     <string name="SofntStatusClear">Убрать статус</string>
     <string name="SofntStatusSetDone">Подарок теперь показывается рядом с твоим именем в SoFNTgram</string>
@@ -799,5 +802,3 @@
     <string name="SofntSkinStatusUnsupported">Не поддерживается Gift API</string>
     <string name="SofntSkinStatusBroken">Скин повреждён, показана карточка</string>
     <string name="SofntErrSkinScript">Ошибка в файлах скина</string>
-    <string name="SofntErrZipDuplicate">В архиве есть файлы с одинаковыми именами</string>
-    <string name="SofntErrZipBomb">Архив сжат подозрительно сильно</string>

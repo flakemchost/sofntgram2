@@ -35,7 +35,7 @@ public final class SofntProfileGifts {
     }
 
     /** The collection of a user, newest first. The file is small, so it is read right away the first time. */
-    private static List<GiftInstance> instances(long userId) {
+    static List<GiftInstance> instances(long userId) {
         List<GiftInstance> list = INSTANCES.get(userId);
         if (list == null) {
             list = new ArrayList<>(SofntGifts.repo().readCollection(userId));

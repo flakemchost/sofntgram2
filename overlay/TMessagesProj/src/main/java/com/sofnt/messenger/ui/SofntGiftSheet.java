@@ -26,6 +26,7 @@ import com.sofnt.messenger.gifts.LocalGiftRepository;
 import com.sofnt.messenger.gifts.NumberTable;
 import com.sofnt.messenger.gifts.SkinInfo;
 import com.sofnt.messenger.gifts.app.SofntGiftStatus;
+import com.sofnt.messenger.gifts.app.SofntCollectibles;
 import com.sofnt.messenger.gifts.app.SofntGifts;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -352,6 +353,9 @@ public final class SofntGiftSheet {
         actions.add(() -> copyLink(context, GiftLink.sofntUrl(g.id, inst.number)));
         final int account = f.getCurrentAccount();
         final long me = UserConfig.getInstance(account).getClientUserId();
+        String pinKey = SofntCollectibles.key(inst);
+        labels.add(s(SofntCollectibles.pinned(me, pinKey) ? R.string.SofntUnpin : R.string.SofntPin));
+        actions.add(() -> SofntCollectibles.toggle(account, pinKey, onChanged));
         if (SofntGiftStatus.is(me, inst)) {
             labels.add(s(R.string.SofntStatusClear));
             actions.add(() -> SofntGiftStatus.clear(account, me, () -> Toast.makeText(context, s(R.string.SofntStatusClearDone), Toast.LENGTH_SHORT).show()));

@@ -1,6 +1,9 @@
 package com.sofnt.messenger.gifts.app;
 
 import android.graphics.drawable.Drawable;
+import android.graphics.Color;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_stars;
 
 import com.sofnt.messenger.gifts.GiftInstance;
 import com.sofnt.messenger.gifts.GiftStatus;
@@ -51,7 +54,7 @@ public final class SofntGiftStatus {
     }
 
     public static boolean has(long userId) {
-        return get(userId) != null;
+        return get(userId) != null || SofntCollectibles.linked(userId) != null;
     }
 
     public static boolean is(long userId, GiftInstance inst) {
@@ -76,15 +79,49 @@ public final class SofntGiftStatus {
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 SofntGifts.repo().writeStatus(userId, new GiftStatus.Ref(inst.giftId, inst.number));
+                SofntCollectibles.prefs(userId).edit().remove("wear").apply();
             } catch (IOException ignore) {
             }
             AndroidUtilities.runOnUIThread(() -> changed(account, userId, done));
         });
     }
 
+    static void setLinked(int account, long uid, TL_stars.TL_starGiftUnique gift) {
+        Utilities.globalQueue.postRunnable(() -> {
+            SofntGifts.repo().clearStatus(uid);
+            SofntCollectibles.prefs(uid).edit().putString("wear", SofntCollectibles.linkedKey(gift)).apply();
+            AndroidUtilities.runOnUIThread(() -> changed(account, uid, null));
+        });
+    }
+
+    public static GiftCardData card(long uid) {
+        get(uid);
+        return DATA.get(uid);
+    }
+
+    private static int shade(int rgb, float factor, int offset) {
+        return Color.rgb(Math.round(Color.red(rgb) * factor + offset),
+                Math.round(Color.green(rgb) * factor + offset), Math.round(Color.blue(rgb) * factor + offset));
+    }
+
+    /** A palette for PeerColor only. Never write a synthetic status into a Telegram user. */
+    public static TLRPC.TL_emojiStatusCollectible palette(long uid) {
+        TL_stars.TL_starGiftUnique linked = SofntCollectibles.linked(uid);
+        if (linked != null) return MessagesController.emojiStatusCollectibleFromGift(linked);
+        GiftCardData c = card(uid);
+        if (c == null || !c.backdrop) return null;
+        TLRPC.TL_emojiStatusCollectible s = new TLRPC.TL_emojiStatusCollectible();
+        s.center_color = shade(c.rgb, .72f, 71);
+        s.edge_color = shade(c.rgb, .78f, 0);
+        s.pattern_color = shade(c.rgb, .55f, 0);
+        s.text_color = Color.WHITE;
+        return s;
+    }
+
     public static void clear(int account, long userId, Runnable done) {
         Utilities.globalQueue.postRunnable(() -> {
             SofntGifts.repo().clearStatus(userId);
+            SofntCollectibles.prefs(userId).edit().remove("wear").apply();
             AndroidUtilities.runOnUIThread(() -> changed(account, userId, done));
         });
     }

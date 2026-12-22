@@ -605,8 +605,8 @@ patch(PGC,
       "            }\n", "M", skip_if="SofntGiftSheet.showInstance")
 patch(PGC,
       "            if (view instanceof GiftSheet.GiftCell && item.object instanceof TL_stars.SavedStarGift) {\n",
-      "            if (item.object instanceof com.sofnt.messenger.ui.SofntGiftCellFactory.NftGift) return false;\n"
-      "            if (view instanceof GiftSheet.GiftCell && item.object instanceof TL_stars.SavedStarGift) {\n", "M", skip_if="NftGift) return false")
+      "            if (item.object instanceof com.sofnt.messenger.ui.SofntGiftCellFactory.NftGift) return com.sofnt.messenger.ui.SofntNftSheet.options(parent.fragment, parent.dialogId, (TL_stars.TL_starGiftUnique) ((TL_stars.SavedStarGift) item.object).gift, () -> update(false));\n"
+      "            if (view instanceof GiftSheet.GiftCell && item.object instanceof TL_stars.SavedStarGift) {\n", "M", skip_if="SofntNftSheet.options")
 
 # ---------------------------------------------------------------- Telegram collectible gifts added by link (SofntNftSheet)
 SGSH = J + "ui/Stars/StarGiftSheet.java"
@@ -665,20 +665,15 @@ patch(J + "ui/ProfileActivity.java",
 # ---------------------------------------------------------------- gift status next to the name
 SGS = "com.sofnt.messenger.gifts.app.SofntGiftStatus"
 PA2 = J + "ui/ProfileActivity.java"
-# profile header: the gift replaces the status icon, a tap opens it
+# profile header: tap the local status to reopen the normal status picker
 patch(PA2,
       "                if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {\n",
-      "                final Drawable sofntStatus = " + SGS + ".drawable(user.id);\n"
+      "                final Drawable sofntStatus = com.sofnt.messenger.gifts.app.SofntCollectibles.icon(currentAccount, user.self ? user.id : 0, nameTextView);\n"
       "                if (sofntStatus != null) {\n"
       "                    rightIconIsStatus = true;\n"
       "                    nameTextView.setRightDrawable(sofntStatus);\n"
       "                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.SofntGifts);\n"
-      "                    nameTextView.setRightDrawableOnClick(v -> {\n"
-      "                        com.sofnt.messenger.gifts.GiftInstance sofntGift = " + SGS + ".get(user.id);\n"
-      "                        if (sofntGift != null) {\n"
-      "                            com.sofnt.messenger.ui.SofntGiftSheet.showInstance(ProfileActivity.this, sofntGift, null);\n"
-      "                        }\n"
-      "                    });\n"
+      "                    nameTextView.setRightDrawableOnClick(v -> showStatusSelect());\n"
       "                }\n"
       "                if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {\n", "M", skip_if="sofntStatus")
 # Telegram's own tap handlers must not take the click away from the gift
@@ -690,7 +685,7 @@ patch(PA2, "                if (!user.self && getMessagesController().isPremiumU
 patch(J + "ui/SettingsActivity.java",
       "            textView.setRightDrawable(!emojiStatusDrawable.isEmpty() ? emojiStatusDrawable : null);\n",
       "            textView.setRightDrawable(!emojiStatusDrawable.isEmpty() ? emojiStatusDrawable : null);\n"
-      "            final android.graphics.drawable.Drawable sofntStatus = " + SGS + ".drawable(user == null ? 0 : user.id);\n"
+      "            final android.graphics.drawable.Drawable sofntStatus = com.sofnt.messenger.gifts.app.SofntCollectibles.icon(account, user == null || !user.self ? 0 : user.id, textView);\n"
       "            if (sofntStatus != null) {\n"
       "                textView.setRightDrawable(sofntStatus);\n"
       "            }\n", "M", skip_if="sofntStatus")
@@ -777,6 +772,9 @@ exec(compile(read(os.path.join(here, "hooks_scene3d.py")), "hooks_scene3d.py", "
 # ---------------------------------------------------------------- interface animations (FR-23): typing indicator, .fntanim, "Apply?" window
 exec(compile(read(os.path.join(here, "hooks_anim.py")), "hooks_anim.py", "exec"))
 
+import profile_gifts
+profile_gifts.install(J, patch)
+
 # ---------------------------------------------------------------- Gift Sandbox: isolated process for skin modules (Gift API 1.0)
 AL = J + "messenger/ApplicationLoader.java"
 patch(AL, "        super.attachBaseContext(base);\n",
@@ -786,12 +784,20 @@ patch(AL, "        super.onCreate();\n        if (AppProcess.isPluginAnalyzer())
       "        super.onCreate();\n        if (com.sofnt.messenger.gifts.wasm.app.SofntWasmService.isSandboxProcess()) {\n            return;\n        }\n        if (AppProcess.isPluginAnalyzer()) {",
       "M")
 MFG = "TMessagesProj/src/main/AndroidManifest.xml"
-mfg = read(MFG)
-if "SofntWasmService" not in mfg:
+for service, process in (("SofntWasmService", "sofntwasm"), ("SofntSvgService", "sofntsvg")):
+    mfg = read(MFG)
+    name = "com.sofnt.messenger.gifts.wasm.app." + service
+    if name in mfg:
+        continue
     head, sep, tail = mfg.rpartition("</application>")
     if not sep:
         sys.exit("prepare: no </application> in the manifest")
-    write(MFG, head + '    <!-- sofnt: sandbox of gift skin modules -->\n    <service\n        android:name="com.sofnt.messenger.gifts.wasm.app.SofntWasmService"\n'
-          '        android:exported="false"\n        android:isolatedProcess="true"\n        android:process=":sofntwasm" />\n\n    ' + sep + tail)
+    write(MFG, head + f'''    <service
+        android:name="{name}"
+        android:exported="false"
+        android:isolatedProcess="true"
+        android:process=":{process}" />
+
+    ''' + sep + tail)
 
 print("prepare: done")

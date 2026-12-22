@@ -216,6 +216,9 @@
     <string name="SofntReportDuplicate">You already reported this, the report is waiting to be sent.</string>
     <string name="SofntReportLimit">Too many reports in a day. Try again tomorrow.</string>
     <string name="SofntReportFailed">Could not save the report</string>
+    <string name="SofntPin">Pin to profile</string>
+    <string name="SofntUnpin">Unpin from profile</string>
+    <string name="SofntPinLimit">All slots are taken. Unpin a gift first.</string>
     <string name="SofntStatusSet">Show next to my name</string>
     <string name="SofntStatusClear">Remove from my name</string>
     <string name="SofntStatusSetDone">The gift is now shown next to your name in SoFNTgram</string>
@@ -799,5 +802,3 @@
     <string name="SofntSkinStatusUnsupported">Unsupported Gift API</string>
     <string name="SofntSkinStatusBroken">Skin is damaged, showing the card</string>
     <string name="SofntErrSkinScript">Error in the skin files</string>
-    <string name="SofntErrZipDuplicate">The zip has files with the same name</string>
-    <string name="SofntErrZipBomb">The zip is compressed suspiciously hard</string>

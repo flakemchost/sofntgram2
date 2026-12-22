@@ -13,7 +13,8 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.text.TextPaint;
 import android.text.TextUtils;
-import android.view.View;
+import android.widget.FrameLayout;
+import com.sofnt.messenger.gifts.SkinInfo;
 
 import com.sofnt.messenger.gifts.app.GiftMediaPlayer;
 import com.sofnt.messenger.gifts.app.GiftBitmaps;
@@ -27,7 +28,9 @@ import java.io.File;
  * A gift card like in the Telegram gift shop: a rounded card with the picture, and under the picture
  * the name and the author. A gift of a collection also has its backdrop color, its pattern and its number.
  */
-public class GiftCardView extends View {
+public class GiftCardView extends FrameLayout {
+    private SofntSceneView live;
+    boolean pinned;
 
     /** Where the pattern pictures sit on the card: x, y and size as a part of the card width. */
     private static final float[][] PATTERN_SPOTS = {
@@ -59,6 +62,7 @@ public class GiftCardView extends View {
 
     public GiftCardView(Context context) {
         super(context);
+        setWillNotDraw(false);
         namePaint.setTypeface(Typeface.DEFAULT_BOLD);
         namePaint.setTextSize(AndroidUtilities.dp(13));
         authorPaint.setTextSize(AndroidUtilities.dp(11));
@@ -72,6 +76,8 @@ public class GiftCardView extends View {
      * @param backdropColor RGB of the backdrop, used when {@code backdrop} is true
      */
     public void bind(String name, String author, int number, boolean backdrop, int backdropColor, File imageFile, File patternFile) {
+        clearScene();
+        pinned = false;
         this.name = name == null ? "" : name;
         this.author = author == null ? "" : author;
         this.number = number;
@@ -103,8 +109,24 @@ public class GiftCardView extends View {
         invalidate();
     }
 
+    private void clearScene() {
+        if (live != null) removeView(live);
+        live = null;
+    }
+
+    void scene(String giftId, String directory, SkinInfo info) {
+        live = SofntSceneView.thumbnail(getContext(), giftId, directory, info, imageFile);
+        if (live != null) {
+            anim.setSource(null, null, 400);
+            live.setStatusListener(this::invalidate);
+            addView(live);
+        }
+    }
+
     /** Preview of a gift that is being made: the picture is already in memory. */
     public void bindPreview(String name, String author, Bitmap picture, byte[] gifBytes, boolean backdrop, int backdropColor) {
+        clearScene();
+        pinned = false;
         this.name = name == null ? "" : name;
         this.author = author == null ? "" : author;
         this.number = 0;
@@ -135,6 +157,18 @@ public class GiftCardView extends View {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
         setMeasuredDimension(width, width + AndroidUtilities.dp(42));
+        if (live != null) {
+            int spec = MeasureSpec.makeMeasureSpec(Math.round(width * .72f), MeasureSpec.EXACTLY);
+            live.measure(spec, spec);
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        if (live != null) {
+            int size = live.getMeasuredWidth(), inset = (getWidth() - size) / 2;
+            live.layout(inset, inset, inset + size, inset + size);
+        }
     }
 
     @Override
@@ -170,7 +204,7 @@ public class GiftCardView extends View {
 
         final float inset = w * 0.16f;
         rect.set(inset, inset, w - inset, w - inset);
-        if (!anim.draw(canvas, rect) && image != null) {
+        if ((live == null || !live.ready()) && !anim.draw(canvas, rect) && image != null) {
             float iw = image.getWidth(), ih = image.getHeight();
             float scale = Math.min(rect.width() / iw, rect.height() / ih);
             float dw = iw * scale, dh = ih * scale;
@@ -191,6 +225,17 @@ public class GiftCardView extends View {
         if (number > 0) {
             numberPaint.setColor(backdrop ? 0xCCFFFFFF : subColor);
             canvas.drawText("#" + number, pad, AndroidUtilities.dp(18), numberPaint);
+            if (pinned) {
+                float x = w - AndroidUtilities.dp(13), y = AndroidUtilities.dp(12);
+                float d = AndroidUtilities.dp(1);
+                canvas.save();
+                canvas.rotate(38, x, y);
+                canvas.drawRect(x - 3*d, y - 5*d, x + 3*d, y - 3*d, numberPaint);
+                canvas.drawRect(x - 2*d, y - 3*d, x + 2*d, y + d, numberPaint);
+                canvas.drawRect(x - 4*d, y + d, x + 4*d, y + 3*d, numberPaint);
+                canvas.drawRect(x - .6f*d, y + 3*d, x + .6f*d, y + 7*d, numberPaint);
+                canvas.restore();
+            }
         }
     }
 

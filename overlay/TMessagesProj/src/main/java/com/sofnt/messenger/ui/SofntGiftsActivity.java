@@ -74,6 +74,8 @@ public class SofntGiftsActivity extends BaseFragment {
 
     /** What a gift card shows. */
     private static final class Card {
+        String giftId, directory;
+        SkinInfo info;
         String name;
         long authorId;
         int number;          // 0 for a gift of the catalog
@@ -247,6 +249,9 @@ public class SofntGiftsActivity extends BaseFragment {
             chosen = g.skins.get(0);
         }
         if (chosen != null && infos.get(chosen.id) != null) {
+            c.giftId = g.id;
+            c.directory = chosen.directory;
+            c.info = infos.get(chosen.id);
             c.image = repo.skinCardFile(g.id, chosen, infos.get(chosen.id));
         }
         return c;
@@ -267,6 +272,9 @@ public class SofntGiftsActivity extends BaseFragment {
         Map<String, SkinInfo> infos = repo.readSkinInfos(g);
         for (Gift.SkinEntry s : g.skins) {
             if (s.id.equals(combo.skin) && infos.get(s.id) != null) {
+                c.giftId = g.id;
+                c.directory = s.directory;
+                c.info = infos.get(s.id);
                 c.image = repo.skinCardFile(g.id, s, infos.get(s.id));
             }
         }
@@ -458,6 +466,7 @@ public class SofntGiftsActivity extends BaseFragment {
             } else if (item.type == TYPE_CARD && item.card != null) {
                 Card c = item.card;
                 ((GiftCardView) holder.itemView).bind(c.name, SofntGiftDialogs.author(c.authorId, ownId()), c.number, c.backdrop, c.rgb, c.image, c.pattern);
+                ((GiftCardView) holder.itemView).scene(c.giftId, c.directory, c.info);
             }
         }
     }
