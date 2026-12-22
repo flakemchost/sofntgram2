@@ -30,7 +30,8 @@ public class SofntWasmService extends Service {
             byte[] b = new byte[256];
             int n = in.read(b), end = 0;
             while (end < n && b[end] != 0) end++;
-            return new String(b, 0, end, "UTF-8").endsWith(SUFFIX);
+            String name = new String(b, 0, end, "UTF-8");
+            return name.endsWith(SUFFIX) || name.endsWith(":sofntsvg");
         } catch (Exception e) {
             return false;
         }

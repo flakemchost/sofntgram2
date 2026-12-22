@@ -178,6 +178,8 @@
     <string name="SofntErrPatterns">Choose at least one pattern</string>
     <string name="SofntErrSkinsLimit">Too many skins (10 at most)</string>
     <string name="SofntErrImage">This file does not fit. A PNG, GIF, WebP, TGS or RIV is needed</string>
+    <string name="SofntErrZipDuplicate">The ZIP archive contains duplicate file names.</string>
+    <string name="SofntErrZipBomb">The ZIP compression ratio exceeds the allowed limit.</string>
     <string name="SofntErrHeavy">The file is too heavy: up to 16 MB, TGS and RIV up to 8 MB</string>
     <string name="SofntErrSize">The picture is larger than 2048×2048 pixels</string>
     <string name="SofntErrSquare">A pattern must be square</string>

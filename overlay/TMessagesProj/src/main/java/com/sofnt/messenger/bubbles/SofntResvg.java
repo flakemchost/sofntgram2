@@ -26,14 +26,24 @@ public final class SofntResvg {
 
     private static native byte[] nativeRender(byte[] svg, int w, int h);
 
+    public static byte[] renderPixels(byte[] svg, int w, int h) {
+        if (svg == null || w <= 0 || h <= 0 || !available()) return null;
+        try {
+            byte[] px = nativeRender(svg, w, h);
+            return px != null && px.length == (long) w * h * 4 ? px : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** Renders the SVG text at w x h pixels; null on any failure. */
     public static Bitmap render(String svg, int w, int h) {
         if (!available() || w <= 0 || h <= 0) {
             return null;
         }
         try {
-            byte[] px = nativeRender(svg.getBytes("UTF-8"), w, h);
-            if (px == null || px.length != w * h * 4) {
+            byte[] px = renderPixels(svg.getBytes("UTF-8"), w, h);
+            if (px == null) {
                 return null;
             }
             Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);

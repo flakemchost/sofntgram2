@@ -96,6 +96,7 @@ jobs:
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_scene_theme.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_anim.sh
           sh sofnt/tests/run_bubbles.sh
+          sh sofnt/tests/run_svg.sh
           JSON_JAVA="$RUNNER_TEMP/json-java" sh sofnt/tests/run_skins.sh
           sh sofnt/tests/run_fonts.sh
 
@@ -112,6 +113,11 @@ jobs:
           echo "platform: $PLATFORM, cmake: $CMAKE"
           [ -n "$PLATFORM" ] && "$SDKM" "$PLATFORM" || true
           [ -n "$CMAKE" ] && "$SDKM" "$CMAKE" || true
+
+      - name: Check gift resources and compile SVG sandbox against Android API 31
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-31"
+          sh sofnt/tests/run_svg_render.sh "$ANDROID_HOME/platforms/android-31/android.jar"
 
       - name: signing key
         env:

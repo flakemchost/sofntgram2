@@ -178,6 +178,8 @@
     <string name="SofntErrPatterns">Выбери хотя бы один узор</string>
     <string name="SofntErrSkinsLimit">Слишком много скинов (максимум 10)</string>
     <string name="SofntErrImage">Файл не подходит. Нужен PNG, GIF, WebP, TGS или RIV</string>
+    <string name="SofntErrZipDuplicate">В ZIP-архиве повторяются имена файлов.</string>
+    <string name="SofntErrZipBomb">Превышена допустимая степень сжатия ZIP-архива.</string>
     <string name="SofntErrHeavy">Файл слишком тяжёлый: до 16 МБ, а TGS и RIV до 8 МБ</string>
     <string name="SofntErrSize">Картинка больше 2048×2048 пикселей</string>
     <string name="SofntErrSquare">Узор должен быть квадратным</string>
