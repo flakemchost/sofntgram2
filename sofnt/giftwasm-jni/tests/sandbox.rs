@@ -24,8 +24,8 @@ fn draws_and_reads_inputs() {
 #[test]
 fn no_wasi_and_no_foreign_imports() {
     fails(r#"(module (import "wasi_snapshot_preview1" "fd_write" (func (param i32 i32 i32 i32) (result i32)))
-      (func (export "gift_frame") (param i32) (result i32) i32.const 0))"#, "link");
-    fails(r#"(module (import "env" "open" (func)) (func (export "gift_frame") (param i32) (result i32) i32.const 0))"#, "link");
+      (func (export "gift_frame") (param i32) (result i32) i32.const 0))"#, "forbidden_import");
+    fails(r#"(module (import "env" "open" (func)) (func (export "gift_frame") (param i32) (result i32) i32.const 0))"#, "forbidden_import");
 }
 
 #[test]
@@ -68,4 +68,48 @@ fn broken_and_wast() {
     assert!(compile("(".repeat(100_000).as_bytes(), KIND_WAT).is_err());
     let w = br#"(module (func (export "gift_frame") (param i32) (result i32) i32.const 0)) (assert_return (invoke "gift_frame" (i32.const 0)) (i32.const 0))"#;
     assert!(Sandbox::new(&compile(w, KIND_WAST).unwrap()).is_ok());
+}
+
+const EMPTY: &str = r#"(func (export "gift_frame") (param i32) (result i32) i32.const 0)"#;
+
+fn refused(body: &str, why: &str) {
+    let wat = format!("(module {body} {EMPTY})");
+    // both at import of a zip (compile) and on any binary given to the sandbox directly
+    let e = compile(wat.as_bytes(), KIND_WAT).err().unwrap_or_else(|| panic!("accepted: {body}"));
+    assert!(e.contains(why), "{body}: {e}");
+    let e = Sandbox::new(&wat::parse_str(&wat).unwrap()).err().unwrap_or_else(|| panic!("instantiated: {body}"));
+    assert!(e.contains(why), "{body}: {e}");
+}
+
+#[test]
+fn import_allowlist() {
+    refused(r#"(import "gift" "open_file" (func))"#, "forbidden_import");
+    refused(r#"(import "other" "color" (func (param i32) (result i32)))"#, "forbidden_import");
+    refused(r#"(import "gift" "color" (func (param i64) (result i32)))"#, "bad_import_signature");
+    refused(r#"(import "gift" "color" (global i32))"#, "bad_import_signature");
+    refused(r#"(import "gift" "set" (memory 1))"#, "bad_import_signature");
+    refused(r#"(import "gift" "time_ms" (func (result i32))) (import "gift" "time_ms" (func (result i32)))"#, "duplicate_import");
+}
+
+#[test]
+fn extensions_are_off() {
+    refused("(memory i64 1)", "invalid");
+    refused("(memory 1) (memory 1)", "invalid");
+    refused("(func (result i32 i32) i32.const 0 i32.const 0)", "invalid");
+    refused("(memory 1) (func i32.const 0 i32.const 0 i32.const 1 memory.fill)", "invalid");
+    refused("(func (result externref) ref.null extern)", "invalid");
+    refused("(func return_call 0)", "invalid");
+    refused("(func (result v128) v128.const i64x2 0 0)", "invalid");
+}
+
+#[test]
+fn value_stack_is_capped() {
+    // 40 levels are under the recursion limit of 64, but 1000 locals each do not fit in 64 KiB
+    let locals = " i64".repeat(1000);
+    let wat = format!(
+        r#"(module (func $r (param i32) (local{locals}) (if (local.get 0) (then (call $r (i32.sub (local.get 0) (i32.const 1))))))
+           (func (export "gift_frame") (param i32) (result i32) (call $r (i32.const 40)) i32.const 0))"#
+    );
+    let r = load(&wat).and_then(|mut s| s.frame(0, &[], &[], None));
+    assert!(r.is_err(), "deep locals must not run");
 }

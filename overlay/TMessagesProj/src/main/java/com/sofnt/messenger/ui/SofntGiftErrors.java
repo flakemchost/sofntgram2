@@ -65,6 +65,13 @@ public final class SofntGiftErrors {
             case "combinations_too_many":
                 res = R.string.SofntErrCombos;
                 break;
+            case "zip_duplicate":
+                res = R.string.SofntErrZipDuplicate;
+                break;
+            case "zip_bomb":
+                res = R.string.SofntErrZipBomb;
+                break;
+            case "drawables_too_big":
             case "scene_missing_or_big":
             case "scene_broken":
             case "scene_unknown_color":

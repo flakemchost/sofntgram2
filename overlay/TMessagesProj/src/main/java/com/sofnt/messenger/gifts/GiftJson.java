@@ -21,6 +21,7 @@ public final class GiftJson {
     // ------------------------------------------------------------------ gift.json
 
     public static Gift parseGift(String json) throws GiftFormatException {
+        shallow(json, "gift.json");
         try {
             JSONObject o = new JSONObject(json);
             Gift g = new Gift();
@@ -57,6 +58,8 @@ public final class GiftJson {
             return g;
         } catch (JSONException e) {
             throw new GiftFormatException("gift.json: " + e.getMessage());
+        } catch (StackOverflowError e) {
+            throw new GiftFormatException("gift.json: nested too deep");
         }
     }
 
@@ -93,6 +96,7 @@ public final class GiftJson {
     // ------------------------------------------------------------------ <skin>/info.json
 
     public static SkinInfo parseSkinInfo(String json) throws GiftFormatException {
+        shallow(json, "info.json");
         try {
             JSONObject o = new JSONObject(json);
             JSONObject card = o.optJSONObject("card");
@@ -107,6 +111,8 @@ public final class GiftJson {
                     extras.length() == 0 ? null : extras.toString());
         } catch (JSONException e) {
             throw new GiftFormatException("info.json: " + e.getMessage());
+        } catch (StackOverflowError e) {
+            throw new GiftFormatException("info.json: nested too deep");
         }
     }
 
@@ -133,6 +139,7 @@ public final class GiftJson {
     // {"version":1,"seed":123,"count":N,"combos":[["skin","color","pattern"], ...]}  - position in the list = number - 1
 
     public static NumberTable parseNumbers(String json) throws GiftFormatException {
+        shallow(json, "numbers.json");
         try {
             JSONObject o = new JSONObject(json);
             JSONArray arr = arr(o, "combos");
@@ -150,6 +157,8 @@ public final class GiftJson {
             return new NumberTable(o.optLong("seed", 0), combos);
         } catch (JSONException e) {
             throw new GiftFormatException("numbers.json: " + e.getMessage());
+        } catch (StackOverflowError e) {
+            throw new GiftFormatException("numbers.json: nested too deep");
         }
     }
 
@@ -174,6 +183,7 @@ public final class GiftJson {
     // ------------------------------------------------------------------ users/<id>/gifts.json (a collection)
 
     public static List<GiftInstance> parseInstances(String json) throws GiftFormatException {
+        shallow(json, "gifts.json");
         try {
             JSONObject o = new JSONObject(json);
             JSONArray arr = arr(o, "gifts");
@@ -189,6 +199,8 @@ public final class GiftJson {
             return out;
         } catch (JSONException e) {
             throw new GiftFormatException("gifts.json: " + e.getMessage());
+        } catch (StackOverflowError e) {
+            throw new GiftFormatException("gifts.json: nested too deep");
         }
     }
 
@@ -209,6 +221,12 @@ public final class GiftJson {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private static void shallow(String json, String file) throws GiftFormatException {
+        if (JsonGuard.tooDeep(json, JsonGuard.MAX_DEPTH)) {
+            throw new GiftFormatException(file + ": nested too deep or ambiguous");
+        }
+    }
 
     private static String str(JSONObject o, String key) throws JSONException, GiftFormatException {
         if (!o.has(key) || o.isNull(key)) {

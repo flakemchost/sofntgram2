@@ -1,6 +1,7 @@
 package com.sofnt.messenger.gifts.wasm;
 
 import com.sofnt.messenger.gifts.GiftFormatException;
+import com.sofnt.messenger.gifts.JsonGuard;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -40,6 +41,7 @@ public final class GiftScene {
 
     public static GiftScene parse(String json) throws GiftFormatException {
         try {
+            if (JsonGuard.tooDeep(json, JsonGuard.MAX_DEPTH)) throw new GiftFormatException("scene: nested too deep");
             JSONArray a = new JSONObject(json).getJSONArray("elements");
             if (a.length() == 0 || a.length() > MAX_ELEMENTS) throw new GiftFormatException("scene: 1..64 elements");
             GiftScene s = new GiftScene();
@@ -69,6 +71,8 @@ public final class GiftScene {
             return s;
         } catch (JSONException e) {
             throw new GiftFormatException("scene: " + e.getMessage());
+        } catch (StackOverflowError e) {
+            throw new GiftFormatException("scene: nested too deep");
         }
     }
 

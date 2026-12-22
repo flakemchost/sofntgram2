@@ -305,8 +305,12 @@ public final class GiftMedia {
         } catch (IOException e) {
             return new Info(Type.TGS, 0, 0, true, 0, d.length, false);
         }
+        String text = new String(json, StandardCharsets.UTF_8);
+        if (JsonGuard.tooDeep(text, JsonGuard.MAX_DEPTH_MEDIA)) {
+            return new Info(Type.TGS, 0, 0, true, 0, d.length, false);
+        }
         try {
-            JSONObject o = new JSONObject(new String(json, StandardCharsets.UTF_8));
+            JSONObject o = new JSONObject(text);
             double fr = o.getDouble("fr");
             double ip = o.getDouble("ip");
             double op = o.getDouble("op");
@@ -316,7 +320,7 @@ public final class GiftMedia {
                 return new Info(Type.TGS, 0, 0, true, 0, d.length, false);
             }
             return new Info(Type.TGS, w, h, true, Math.round((op - ip) / fr * 1000.0), d.length, false);
-        } catch (JSONException e) {
+        } catch (JSONException | StackOverflowError e) {
             return new Info(Type.TGS, 0, 0, true, 0, d.length, false);
         }
     }

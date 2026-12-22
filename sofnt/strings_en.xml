@@ -799,3 +799,5 @@
     <string name="SofntSkinStatusUnsupported">Unsupported Gift API</string>
     <string name="SofntSkinStatusBroken">Skin is damaged, showing the card</string>
     <string name="SofntErrSkinScript">Error in the skin files</string>
+    <string name="SofntErrZipDuplicate">The zip has files with the same name</string>
+    <string name="SofntErrZipBomb">The zip is compressed suspiciously hard</string>

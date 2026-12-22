@@ -44,6 +44,8 @@ jobs:
     env:
       # appType (Lite/Full) + minApi (Arm64 builds arm64-v8a only) + buildType
       FLAVOR: ${{ matrix.flavor }}
+      # the ABIs of the APKs that the build task below makes (Arm64 = arm64-v8a only); add one here when the task changes
+      TARGET_ABIS: arm64-v8a
 
     steps:
       - name: SoFntGram sources
@@ -174,14 +176,12 @@ jobs:
           GRADLE
 
       # FR-22: resvg (Rust) draws the bubble styles. If this step fails, the app still builds: it just has no styles.
-      - name: Rust toolchain (resvg for bubble styles)
-        continue-on-error: true
+      - name: Rust toolchain (resvg for bubble styles, gift sandbox)
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
 
       - name: cargo-ndk
-        continue-on-error: true
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-ndk
@@ -194,16 +194,19 @@ jobs:
           cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/eg/TMessagesProj/jniLibs" build --release
           ls -la "$GITHUB_WORKSPACE/eg/TMessagesProj/jniLibs/arm64-v8a" || true
 
-      # Gift Sandbox (wasmi). Its tests must pass; if the Android build of the library fails, skins run without logic.
+      # Gift Sandbox (wasmi). Required: no APK is published without the library, see "verify native libraries" below.
       - name: gift sandbox tests
-        run: cargo test --manifest-path sofnt/giftwasm-jni/Cargo.toml
+        run: |
+          cargo test --locked --manifest-path sofnt/giftwasm-jni/Cargo.toml
+          sh sofnt/tests/run_apk_check.sh
 
       - name: build libsofntgiftwasm.so
-        continue-on-error: true
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
           cd sofnt/giftwasm-jni
-          cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/eg/TMessagesProj/jniLibs" build --release
+          for abi in $TARGET_ABIS; do
+            cargo ndk -t "$abi" -o "$GITHUB_WORKSPACE/eg/TMessagesProj/jniLibs" build --release --locked
+          done
 
       - name: build
         working-directory: eg
@@ -214,6 +217,10 @@ jobs:
           chmod +x gradlew
           # the task name carries the flavors: Arm64 = arm64-v8a only (exteraGram picks the ABI from the requested task)
           ./gradlew ":TMessagesProj:assemble${FLAVOR}Arm64Debug" --no-daemon --stacktrace
+
+      - name: verify native libraries in the APK
+        run: |
+          find eg/TMessagesProj/build/outputs/apk -name '*.apk' -print0 | xargs -0 python3 sofnt/tests/check_apk_libs.py "$TARGET_ABIS"
 
       - name: memory and disk after build
         if: always()

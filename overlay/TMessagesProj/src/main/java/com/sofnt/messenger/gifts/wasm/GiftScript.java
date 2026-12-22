@@ -1,6 +1,7 @@
 package com.sofnt.messenger.gifts.wasm;
 
 import com.sofnt.messenger.gifts.GiftFormatException;
+import com.sofnt.messenger.gifts.JsonGuard;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -74,6 +75,7 @@ public final class GiftScript {
     /** @return null when info.json has none of the new fields (an old skin) */
     public static GiftScript parse(String extrasJson) throws GiftFormatException {
         if (extrasJson == null) return null;
+        if (JsonGuard.tooDeep(extrasJson, JsonGuard.MAX_DEPTH)) throw bad("nested too deep");
         try {
             JSONObject o = new JSONObject(extrasJson);
             GiftScript s = new GiftScript();
@@ -113,6 +115,8 @@ public final class GiftScript {
             return s;
         } catch (JSONException e) {
             throw new GiftFormatException("info.json: " + e.getMessage());
+        } catch (StackOverflowError e) {
+            throw bad("nested too deep");
         }
     }
 

@@ -4,6 +4,7 @@ import com.sofnt.messenger.gifts.wasm.GiftScript;
 import com.sofnt.messenger.gifts.wasm.GiftSkinFiles;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -25,9 +26,17 @@ import java.util.zip.ZipInputStream;
 public final class GiftZipImport {
     private GiftZipImport() {}
 
-    private static final int MAX_ENTRIES = 400;
+    private static final int MAX_ENTRIES = 400;       // files that are kept
+    private static final int MAX_RAW_ENTRIES = 1200;  // with folders and the __MACOSX copies of a Mac zip
+    private static final long MAX_SKIPPED_BYTES = 4L * 1024 * 1024; // folders and __MACOSX: resource forks are a few KB each
+    private static final long ENTRY_RATIO_FREE_BYTES = 2L * 1024 * 1024;
+    private static final long ENTRY_MAX_RATIO = 150;
+    private static final long RATIO_FREE_BYTES = 8L * 1024 * 1024;
+    private static final long MAX_RATIO = 100;
     private static final long MAX_ENTRY_BYTES = 12L * 1024 * 1024;
     private static final long MAX_TOTAL_BYTES = 64L * 1024 * 1024;
+    private static final int MAX_GIFT_JSON_BYTES = 4 * 1024 * 1024; // 1000 colors, patterns and skins are about 300 KB
+    private static final int MAX_SMALL_JSON_BYTES = 64 * 1024;      // info.json, manifest.json
 
     public static final class Result {
         public final String giftId;          // null when nothing was imported
@@ -66,11 +75,22 @@ public final class GiftZipImport {
             errors.add("gift_json_missing");
             return new Result(null, errors);
         }
+        if (giftBytes.length > MAX_GIFT_JSON_BYTES) {
+            errors.add("gift_json_broken: too big");
+            return new Result(null, errors);
+        }
         byte[] manifest = files.get("manifest.json"); // optional
         if (manifest != null) {
-            try {
-                new org.json.JSONObject(new String(manifest, java.nio.charset.StandardCharsets.UTF_8));
-            } catch (org.json.JSONException e) {
+            String text = new String(manifest, java.nio.charset.StandardCharsets.UTF_8);
+            boolean fine = manifest.length <= MAX_SMALL_JSON_BYTES && !JsonGuard.tooDeep(text, JsonGuard.MAX_DEPTH);
+            if (fine) {
+                try {
+                    new org.json.JSONObject(text);
+                } catch (org.json.JSONException | StackOverflowError e) {
+                    fine = false;
+                }
+            }
+            if (!fine) {
                 errors.add("manifest_broken");
                 return new Result(null, errors);
             }
@@ -89,6 +109,10 @@ public final class GiftZipImport {
             byte[] b = GiftText.isValidId(s.directory) ? files.get(s.directory + "/info.json") : null;
             if (b == null) {
                 continue; // the validator reports skin_info_missing
+            }
+            if (b.length > MAX_SMALL_JSON_BYTES) {
+                errors.add("skin_info_broken: " + s.id);
+                continue;
             }
             try {
                 infos.put(s.id, GiftJson.parseSkinInfo(new String(b, java.nio.charset.StandardCharsets.UTF_8)));
@@ -203,46 +227,102 @@ public final class GiftZipImport {
 
     // ------------------------------------------------------------------ zip reading
 
+    /**
+     * Every entry is counted and unpacked here, also the ones that are not kept (folders, __MACOSX): otherwise
+     * ZipInputStream would unpack them on its own, without any limit, on the way to the next entry.
+     * The folders and __MACOSX copies of a Mac zip have a budget of their own, and so has the compression of each entry.
+     */
     private static Map<String, byte[]> readZip(InputStream in, List<String> errors) {
         Map<String, byte[]> out = new LinkedHashMap<>();
+        Set<String> names = new HashSet<>();
         long total = 0;
-        try (ZipInputStream zip = new ZipInputStream(in)) {
+        long skipped = 0;
+        int entries = 0;
+        CountingInputStream packed = new CountingInputStream(in);
+        try (ZipInputStream zip = new ZipInputStream(packed)) {
             ZipEntry e;
             byte[] buf = new byte[32 * 1024];
             while ((e = zip.getNextEntry()) != null) {
-                String name = e.getName().replace('\\', '/');
-                if (e.isDirectory() || name.startsWith("__MACOSX/") || name.endsWith(".DS_Store")) {
-                    continue;
+                if (++entries > MAX_RAW_ENTRIES) {
+                    errors.add("zip_too_many_files");
+                    return out;
                 }
-                if (name.startsWith("/") || name.contains("../") || name.equals("..") || name.contains("//")) {
+                String name = ZipPath.canonical(e.getName());
+                if (name == null) {
                     errors.add("zip_unsafe_path");
                     return out;
                 }
-                if (out.size() >= MAX_ENTRIES) {
+                boolean folder = name.endsWith("/");
+                boolean keep = !(folder || name.startsWith("__MACOSX/") || name.endsWith(".DS_Store"));
+                // "./a", "a" and "A" are one file; folders may repeat, they hold nothing
+                if (!folder && !names.add(ZipPath.key(name))) {
+                    errors.add("zip_duplicate");
+                    return out;
+                }
+                if (keep && out.size() >= MAX_ENTRIES) {
                     errors.add("zip_too_many_files");
                     return out;
                 }
                 ByteArrayOutputStream data = new ByteArrayOutputStream();
                 int n;
                 long size = 0;
+                final long packedBefore = packed.count;
                 while ((n = zip.read(buf)) > 0) {
                     size += n;
                     total += n;
-                    if (size > MAX_ENTRY_BYTES || total > MAX_TOTAL_BYTES) {
+                    if (!keep) {
+                        skipped += n;
+                    }
+                    if (size > MAX_ENTRY_BYTES || total > MAX_TOTAL_BYTES || skipped > MAX_SKIPPED_BYTES) {
                         errors.add("zip_too_big");
                         return out;
                     }
-                    data.write(buf, 0, n);
+                    if ((size > ENTRY_RATIO_FREE_BYTES && size > ENTRY_MAX_RATIO * Math.max(1, packed.count - packedBefore))
+                            || (total > RATIO_FREE_BYTES && total > MAX_RATIO * Math.max(1, packed.count))) {
+                        errors.add("zip_bomb");
+                        return out;
+                    }
+                    if (keep) {
+                        data.write(buf, 0, n);
+                    }
                 }
-                out.put(name, data.toByteArray());
+                if (keep) {
+                    out.put(name, data.toByteArray());
+                }
             }
-        } catch (IOException ex) {
+        } catch (IOException | IllegalArgumentException ex) { // IllegalArgumentException: a name that is not UTF-8
             errors.add("zip_unreadable");
+        } catch (OutOfMemoryError oom) {
+            out.clear(); // give the memory back before anything else runs
+            names.clear();
+            errors.add("zip_too_big");
         }
         if (out.isEmpty() && errors.isEmpty()) {
             errors.add("zip_empty");
         }
         return out;
+    }
+
+    private static final class CountingInputStream extends FilterInputStream {
+        long count;
+
+        CountingInputStream(InputStream in) {
+            super(in);
+        }
+
+        @Override
+        public int read() throws IOException {
+            int b = super.read();
+            if (b >= 0) count++;
+            return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            int n = super.read(b, off, len);
+            if (n > 0) count += n;
+            return n;
+        }
     }
 
     /** A zip made from the folder itself has "my-gift/gift.json": drop that one top-level folder. */

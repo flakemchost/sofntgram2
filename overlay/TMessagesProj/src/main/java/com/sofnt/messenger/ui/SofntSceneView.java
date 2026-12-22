@@ -17,6 +17,7 @@ import com.sofnt.messenger.bubbles.SofntResvg;
 import com.sofnt.messenger.gifts.LocalGiftRepository;
 import com.sofnt.messenger.gifts.SkinInfo;
 import com.sofnt.messenger.gifts.app.SofntGifts;
+import com.sofnt.messenger.gifts.wasm.DrawablePlan;
 import com.sofnt.messenger.gifts.wasm.GiftCommands;
 import com.sofnt.messenger.gifts.wasm.GiftScene;
 import com.sofnt.messenger.gifts.wasm.GiftScript;
@@ -121,19 +122,7 @@ public class SofntSceneView extends View {
                 LocalGiftRepository repo = SofntGifts.repo();
                 sc = GiftScript.parse(skin.extras);
                 sn = GiftScene.parse(new String(repo.readSkinExtra(gift, dir, sc.scene), StandardCharsets.UTF_8));
-                bm = new Bitmap[sn.elements.size()];
-                long pixels = 0;
-                for (int i = 0; i < bm.length; i++) {
-                    GiftScene.Element e = sn.elements.get(i);
-                    if (e.drawable == null) continue;
-                    byte[] data = repo.readSkinExtra(gift, dir, e.drawable);
-                    int w = Math.max(1, Math.min(512, Math.round(e.w / 2))), h = Math.max(1, Math.min(512, Math.round(e.h / 2)));
-                    pixels += (long) w * h;
-                    if (pixels > 4_000_000 || data == null) continue; // at most 16 MB of bitmaps for one gift
-                    bm[i] = e.drawable.endsWith(".svg")
-                            ? SofntResvg.render(new String(data, StandardCharsets.UTF_8), w, h)
-                            : BitmapFactory.decodeByteArray(data, 0, data.length);
-                }
+                bm = decode(sn, name -> repo.readSkinExtra(gift, dir, name));
                 if (sc.hasRuntime() && sc.apiSupported()) {
                     String file = sc.moduleFile();
                     src = repo.readSkinExtra(gift, dir, file);
@@ -178,6 +167,31 @@ public class SofntSceneView extends View {
                 invalidate();
             });
         });
+    }
+
+    /** One bitmap per file, within the budget of DrawablePlan; elements share it. */
+    private static Bitmap[] decode(GiftScene scene, DrawablePlan.Source source) {
+        DrawablePlan.Plan plan = DrawablePlan.of(scene, source);
+        java.util.Map<String, Bitmap> done = new java.util.HashMap<>();
+        for (java.util.Map.Entry<String, int[]> x : plan.sizes.entrySet()) {
+            byte[] data = source.get(x.getKey());
+            if (data == null) continue;
+            if (x.getKey().endsWith(".svg")) {
+                done.put(x.getKey(), SofntResvg.render(new String(data, StandardCharsets.UTF_8), x.getValue()[0], x.getValue()[1]));
+                continue;
+            }
+            // the file may not be the one that was imported: ask the decoder for the size before it allocates
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            if (o.outWidth != x.getValue()[0] || o.outHeight != x.getValue()[1]) continue;
+            done.put(x.getKey(), BitmapFactory.decodeByteArray(data, 0, data.length));
+        }
+        Bitmap[] out = new Bitmap[scene.elements.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = done.get(scene.elements.get(i).drawable);
+        }
+        return out;
     }
 
     private void openModule(int mine) {

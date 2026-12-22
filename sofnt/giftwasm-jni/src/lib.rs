@@ -1,7 +1,10 @@
 // SoFntGram Gift Sandbox (Gift API 1.0). Java: com.sofnt.messenger.gifts.wasm.GiftWasmNative
 // A module gets NO WASI and no host access: only the functions of the "gift" import namespace below.
 // Pure interpreter (wasmi): no JIT, instruction fuel, capped memory, capped output.
-use wasmi::{Caller, Config, Engine, EnforcedLimits, Error, Linker, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc};
+use wasmi::{
+    Caller, Config, Engine, EnforcedLimits, Error, ExternType, Linker, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc,
+    ValType,
+};
 
 pub const API_MAJOR: u32 = 1;
 pub const MAX_SOURCE: usize = 256 * 1024;
@@ -13,6 +16,38 @@ pub const SLOTS: usize = 16;
 pub const RECORD: usize = 7;
 const FUEL_INIT: u64 = 1_000_000;
 const FUEL_CALL: u64 = 200_000;
+// wasmi 1.1 documents this limit in bytes but counts 8-byte value cells: 8 Ki cells = 64 KiB (see value_stack_is_capped)
+const MAX_STACK_CELLS: usize = 8 * 1024;
+
+/// Every function a module may import, all from "gift", with the exact signature. Nothing else is accepted.
+const ALLOWED_IMPORTS: [(&str, &[ValType], &[ValType]); 7] = [
+    ("time_ms", &[], &[ValType::I32]),
+    ("color", &[ValType::I32], &[ValType::I32]),
+    ("param", &[ValType::I32], &[ValType::F32]),
+    ("set", &[ValType::I32, ValType::I32, ValType::F32], &[]),
+    ("tint", &[ValType::I32, ValType::I32], &[]),
+    ("particle", &[ValType::F32, ValType::F32, ValType::F32, ValType::I32], &[]),
+    ("rect", &[ValType::F32, ValType::F32, ValType::F32, ValType::F32, ValType::I32], &[]),
+];
+
+/// Checked before anything is instantiated (and at import of a zip).
+fn check_imports(module: &Module) -> Result<(), String> {
+    let mut seen = [false; ALLOWED_IMPORTS.len()];
+    for import in module.imports() {
+        let i = ALLOWED_IMPORTS
+            .iter()
+            .position(|a| import.module() == "gift" && import.name() == a.0)
+            .ok_or_else(|| "forbidden_import".to_string())?;
+        match import.ty() {
+            ExternType::Func(f) if f.params() == ALLOWED_IMPORTS[i].1 && f.results() == ALLOWED_IMPORTS[i].2 => {}
+            _ => return Err("bad_import_signature".into()),
+        }
+        if std::mem::replace(&mut seen[i], true) {
+            return Err("duplicate_import".into());
+        }
+    }
+    Ok(())
+}
 
 pub const KIND_WASM: i32 = 0;
 pub const KIND_WAT: i32 = 1;
@@ -49,7 +84,8 @@ pub fn compile(src: &[u8], kind: i32) -> Result<Vec<u8>, String> {
     };
     if wasm.len() > MAX_WASM { return Err("module_too_big".into()); }
     let engine = engine();
-    Module::new(&engine, &wasm[..]).map_err(|e| format!("invalid: {e}"))?;
+    let module = Module::new(&engine, &wasm[..]).map_err(|e| format!("invalid: {e}"))?;
+    check_imports(&module)?;
     Ok(wasm)
 }
 
@@ -72,7 +108,14 @@ fn engine() -> Engine {
     c.consume_fuel(true);
     c.enforced_limits(EnforcedLimits::strict());
     c.set_max_recursion_depth(64);
+    c.set_max_stack_height(MAX_STACK_CELLS);
+    // only the first WebAssembly standard plus sign extension, saturating conversions and mutable globals
     c.wasm_multi_memory(false);
+    c.wasm_multi_value(false);
+    c.wasm_bulk_memory(false);
+    c.wasm_reference_types(false);
+    c.wasm_memory64(false);
+    c.wasm_extended_const(false);
     c.wasm_tail_call(false);
     c.wasm_custom_page_sizes(false);
     c.wasm_wide_arithmetic(false);
@@ -152,6 +195,7 @@ impl Sandbox {
         if wasm.len() > MAX_WASM { return Err("module_too_big".into()); }
         let engine = engine();
         let module = Module::new(&engine, wasm).map_err(|e| format!("invalid: {e}"))?;
+        check_imports(&module)?;
         let host = Host {
             limits: StoreLimitsBuilder::new()
                 .memory_size(MAX_MEMORY)
