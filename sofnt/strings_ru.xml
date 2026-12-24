@@ -830,3 +830,9 @@
     <string name="SofntExtraInvalid">Проверьте формат, длину и повторы строк.</string>
     <string name="SofntExtraOpen">Открыть</string>
     <string name="SofntExtraFailed">Не удалось открыть ссылку</string>
+    <string name="SofntFrame">Рамка аватара</string>
+    <string name="SofntBanner">Баннер профиля</string>
+    <string name="SofntDecorColors">Два цвета в формате #RRGGBB</string>
+    <string name="SofntDecorMotion">Анимация</string>
+    <string name="SofntDecorRemove">Убрать</string>
+    <string name="SofntDecorInvalid">Введите цвет в формате #RRGGBB</string>

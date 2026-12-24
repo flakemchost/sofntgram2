@@ -830,3 +830,9 @@
     <string name="SofntExtraInvalid">Check format, length and duplicate entries.</string>
     <string name="SofntExtraOpen">Open</string>
     <string name="SofntExtraFailed">Could not open link</string>
+    <string name="SofntFrame">Avatar frame</string>
+    <string name="SofntBanner">Profile banner</string>
+    <string name="SofntDecorColors">Two colors in #RRGGBB format</string>
+    <string name="SofntDecorMotion">Animate</string>
+    <string name="SofntDecorRemove">Remove</string>
+    <string name="SofntDecorInvalid">Enter a color in #RRGGBB format</string>

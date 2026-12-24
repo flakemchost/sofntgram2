@@ -56,7 +56,7 @@ for folder, snippet in (("values", "strings_en.xml"), ("values-ru", "strings_ru.
     else:
         # A local tree already prepared before FR-29/30 still needs the new resources.
         for line in read(os.path.join(here, snippet)).splitlines():
-            match = re.match(r'\s*<string name="(SofntLook\w+|SofntExtra\w+|sofnt_menu_design_statusbar_desc)">', line)
+            match = re.match(r'\s*<string name="(SofntLook\w+|SofntExtra\w+|SofntFrame|SofntBanner|SofntDecor\w+|sofnt_menu_design_statusbar_desc)">', line)
             if not match:
                 continue
             key = match.group(1)
@@ -795,6 +795,8 @@ appearance.install(J, patch)
 
 import profile_gifts
 profile_gifts.install(J, patch)
+import profile_decor
+profile_decor.install(J, patch)
 
 # ---------------------------------------------------------------- Gift Sandbox: isolated process for skin modules (Gift API 1.0)
 AL = J + "messenger/ApplicationLoader.java"
