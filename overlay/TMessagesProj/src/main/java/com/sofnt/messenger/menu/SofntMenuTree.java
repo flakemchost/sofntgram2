@@ -22,7 +22,7 @@ public final class SofntMenuTree {
                 sub("profile.mydata", "profile_mydata"),
                 sub("profile.gifts", "profile_gifts", "sofnt_sub_gifts"),
                 sub("profile.balances", "profile_balances"),
-                sub("profile.look", null),
+                sub("profile.look", "profile_look"),
                 sub("profile.card", null),
                 sub("profile.community", null)));
         categories.add(cat("protect", "sofnt_cat_protect",

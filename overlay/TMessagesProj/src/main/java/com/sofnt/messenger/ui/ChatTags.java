@@ -6,6 +6,9 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.widget.*;
+import android.view.View;
+import android.view.ViewGroup;
+import static org.telegram.messenger.AndroidUtilities.dp;
 import com.sofnt.messenger.SofntConfig;
 import org.telegram.messenger.*;
 import org.telegram.tgnet.TLRPC;
@@ -37,17 +40,61 @@ public final class ChatTags {
     public static String read(BaseFragment f,long dialog) {
         return store(owner(f)).getString(String.valueOf(dialog),"");
     }
+    private static SharedPreferences colors(long actor) {
+        return ApplicationLoader.applicationContext.getSharedPreferences("sofnt_tag_colors_"+actor,0);
+    }
+    static LinearLayout chips(BaseFragment f,String tags,Map<String,Integer> draft) {
+        LinearLayout bar=new LinearLayout(f.getParentActivity());
+        long actor=owner(f);
+        for (String tag:tags.split(", ")) {
+            if (tag.isEmpty()) continue;
+            int tint=draft!=null && draft.containsKey(tag) ? draft.get(tag) : colors(actor).getInt(tag,0x386aac);
+            TextView chip=LookStrip.chip(f.getParentActivity(),tag,tint);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(32));
+            lp.setMargins(dp(3),dp(4),dp(3),dp(4));
+            bar.addView(chip,lp);
+            if (draft!=null) chip.setOnClickListener(v->{
+                SofntColorPickerView picker=new SofntColorPickerView(f.getParentActivity());
+                picker.setColor(draft.containsKey(tag)?draft.get(tag):tint);
+                new AlertDialog.Builder(f.getParentActivity()).setTitle(tag).setView(picker)
+                    .setNegativeButton(getString(R.string.Cancel),null)
+                    .setPositiveButton(getString(R.string.Save),(d,i)->{
+                        draft.put(tag,picker.getColor());
+                        chip.setBackground(LookStrip.glass(picker.getColor()));
+                    }).show();
+            });
+        }
+        return bar;
+    }
     public static void edit(BaseFragment f,long dialog) {
         if (SofntConfig.isStreamerMode() || f.getParentActivity()==null) return;
         long actor=owner(f);
         EditText field=new EditText(f.getParentActivity());
+        Map<String,Integer> draft=new HashMap<>();
+        LinearLayout box=new LinearLayout(f.getParentActivity());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16),dp(6),dp(16),dp(6));
+        HorizontalScrollView preview=new HorizontalScrollView(f.getParentActivity());
+        box.addView(preview);
+        box.addView(field);
+        field.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int a,int b,int c) {}
+            public void onTextChanged(CharSequence s,int a,int b,int c) {}
+            public void afterTextChanged(Editable s) {
+                preview.removeAllViews();
+                preview.addView(chips(f,clean(s.toString()),draft));
+            }
+        });
         field.setText(read(f,dialog));
         f.showDialog(new AlertDialog.Builder(f.getParentActivity()).setTitle(getString(R.string.SofntTagsTitle))
-            .setMessage(getString(R.string.SofntTagsHint)).setView(field)
+            .setMessage(getString(R.string.SofntTagsHint)).setView(box)
             .setNegativeButton(getString(R.string.Cancel),null)
             .setPositiveButton(getString(R.string.Save),(d,i) -> {
                 if (actor!=owner(f) || SofntConfig.isStreamerMode()) return;
                 String result=clean(field.getText().toString());
+                SharedPreferences.Editor editor=colors(actor).edit();
+                for (String tag:result.split(", ")) if (draft.containsKey(tag)) editor.putInt(tag,draft.get(tag));
+                editor.apply();
                 store(actor).edit().putString(String.valueOf(dialog),result.isEmpty() ? null : result).apply();
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.sofntProfileDataChanged,actor,true);
                 browse(f);
@@ -84,7 +131,20 @@ public final class ChatTags {
             all.put(id,name+(tags.isEmpty() ? "" : "\n#"+tags.replace(", ","  #")));
         }
         ArrayList<Long> ids=new ArrayList<>();
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(f.getParentActivity(),android.R.layout.simple_list_item_1);
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(f.getParentActivity(),android.R.layout.simple_list_item_1) {
+            @Override public View getView(int pos,View recycled,ViewGroup parent) {
+                LinearLayout block=new LinearLayout(parent.getContext());
+                block.setOrientation(LinearLayout.VERTICAL);
+                block.setPadding(dp(18),dp(10),dp(18),dp(10));
+                TextView name=new TextView(parent.getContext());
+                name.setTextSize(16);
+                name.setText(getItem(pos).split("\n",2)[0]);
+                block.addView(name);
+                String tags=read(f,ids.get(pos));
+                if (!tags.isEmpty()) block.addView(chips(f,tags,null));
+                return block;
+            }
+        };
         list.setAdapter(adapter);
         Runnable filter=() -> {
             String query=search.getText().toString().trim().toLowerCase(Locale.ROOT);

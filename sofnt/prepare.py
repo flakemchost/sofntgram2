@@ -56,7 +56,7 @@ for folder, snippet in (("values", "strings_en.xml"), ("values-ru", "strings_ru.
     else:
         # A local tree already prepared before FR-29/30 still needs the new resources.
         for line in read(os.path.join(here, snippet)).splitlines():
-            match = re.match(r'\s*<string name="(SofntLook\w+|SofntExtra\w+|SofntFrame|SofntBanner|SofntDecor\w+|SofntNumbers\w*|SofntTags\w+|SofntLog\w+|sofnt_menu_design_statusbar_desc)">', line)
+            match = re.match(r'\s*<string name="(SofntLook\w+|SofntExtra\w+|SofntFrame|SofntBanner|SofntDecor\w+|SofntArt\w+|SofntNumbers\w*|SofntTags\w+|SofntLog\w+|sofnt_menu_design_statusbar_desc)">', line)
             if not match:
                 continue
             key = match.group(1)
@@ -797,6 +797,8 @@ import profile_gifts
 profile_gifts.install(J, patch)
 import profile_decor
 profile_decor.install(J, patch)
+import look_hooks
+look_hooks.install(J)
 
 for event, method in (("Resume", "start"), ("Pause", "stop")):
     anchor = "        com.sofnt.messenger.ui.SofntThemeRuntime.on" + event + ("(this);\n" if event == "Resume" else "();\n")

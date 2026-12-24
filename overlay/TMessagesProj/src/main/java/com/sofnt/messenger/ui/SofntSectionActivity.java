@@ -77,7 +77,6 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
 
     private int rowCount;
     private int profileHeaderRow;
-    private int linksRow, badgesRow, frameRow, bannerRow;
     private int phoneRow, numbersRow, tagsRow;
     private int usernamesRow;
     private int starsRow;
@@ -142,7 +141,7 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
 
     private void updateRows() {
         rowCount = 0;
-        frameRow = bannerRow = linksRow = badgesRow = profileHeaderRow = numbersRow = tagsRow = phoneRow = usernamesRow = starsRow = tonRow = giftsRow = giftsSectionRow = -1;
+        profileHeaderRow = numbersRow = tagsRow = phoneRow = usernamesRow = starsRow = tonRow = giftsRow = giftsSectionRow = -1;
         streamerRow = streamerInfoRow = autoHideHeaderRow = autoHideRecentsRow = autoHideAlwaysRow = autoHideInfoRow = -1;
         pingRow = pingSettingsRow = pingInfoRow = hideHeaderRow = hideRow = hideAppRow = hidePinRow = hideIconRow = hideInfoRow = -1;
         backupHeaderRow = backupExportRow = backupImportRow = backupInfoRow = aboutHeaderRow = versionRow = aboutInfoRow = -1;
@@ -154,13 +153,11 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 numbersRow = rowCount++;
                 tagsRow = rowCount++;
                 usernamesRow = rowCount++;
-                frameRow = rowCount++;
-                bannerRow = rowCount++;
-                linksRow = rowCount++;
-                badgesRow = rowCount++;
                 break;
             case "integrations_music":
                 break; // opened as SofntMusicActivity by SofntMenuActivity; this screen is never built for it
+            case "profile_look":
+                break; // SofntMenuActivity opens LookActivity directly
             case "profile_gifts":
                 giftsSectionRow = rowCount++;
                 giftsRow = rowCount++;
@@ -254,13 +251,7 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 else NumberSheet.open(this, 0);
                 return;
             }
-            if (position == frameRow || position == bannerRow) {
-                ProfileDecor.edit(this, position == frameRow);
-                return;
-            }
-            if (position == linksRow || position == badgesRow) {
-                SofntProfileExtras.edit(this, position == linksRow);
-            } else if (position == phoneRow) {
+            if (position == phoneRow) {
                 SofntEditors.editPhone(this);
             } else if (position == usernamesRow) {
                 SofntEditors.editUsernames(this);
@@ -584,7 +575,7 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == numbersRow || position == tagsRow || position == frameRow || position == bannerRow || position == linksRow || position == badgesRow || position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == pingRow || position == pingSettingsRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow || position == backupExportRow || position == backupImportRow || position == filterRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow || position == themeAutoRow;
+            return position == numbersRow || position == tagsRow || position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == pingRow || position == pingSettingsRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow || position == backupExportRow || position == backupImportRow || position == filterRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow || position == themeAutoRow;
         }
 
         @Override
@@ -593,7 +584,7 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 return TYPE_HEADER;
             } else if (position == streamerRow || position == pingRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideIconRow || position == filterRow || position == themeAutoRow) {
                 return TYPE_CHECK;
-            } else if (position == numbersRow || position == tagsRow || position == frameRow || position == bannerRow || position == linksRow || position == badgesRow || position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == pingSettingsRow || position == versionRow || position == hideAppRow || position == hidePinRow || position == backupExportRow || position == backupImportRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow) {
+            } else if (position == numbersRow || position == tagsRow || position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == pingSettingsRow || position == versionRow || position == hideAppRow || position == hidePinRow || position == backupExportRow || position == backupImportRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow) {
                 return TYPE_VALUE;
             } else if (position == streamerInfoRow || position == autoHideInfoRow || position == pingInfoRow || position == aboutInfoRow || position == hideInfoRow || position == backupInfoRow || position == filterInfoRow || position == themeCreateInfoRow || position == themeInfoRow) {
                 return TYPE_INFO;
@@ -673,10 +664,6 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                     TextCell cell = (TextCell) holder.itemView;
                     if (position == numbersRow || position == tagsRow) {
                         cell.setTextAndValue(LocaleController.getString(position == numbersRow ? R.string.SofntNumbers : R.string.SofntTagsTitle), "", true);
-                    } else if (position == frameRow || position == bannerRow) {
-                        cell.setTextAndValue(LocaleController.getString(position == frameRow ? R.string.SofntFrame : R.string.SofntBanner), "", true);
-                    } else if (position == linksRow || position == badgesRow) {
-                        cell.setTextAndValue(LocaleController.getString(position == linksRow ? R.string.SofntExtraLinks : R.string.SofntExtraBadges), "", false);
                     } else if (position == phoneRow) {
                         ProfileData data = ProfileDataStore.getOwn(ownId());
                         String clean = com.sofnt.messenger.profile.SofntPhone.fromStored(data.phone);

@@ -99,6 +99,10 @@ public class SofntMenuActivity extends BaseFragment implements NotificationCente
     }
 
     private void open(SofntMenuNode child) {
+        if ("profile_look".equals(child.section)) {
+            presentFragment(new LookActivity(0));
+            return;
+        }
         if ("profile_gifts".equals(child.section)) {
             // the gifts screen has all the gift settings itself: no extra step
             presentFragment(new SofntGiftsActivity(SofntGiftsActivity.MODE_HUB));

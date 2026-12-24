@@ -25,19 +25,29 @@ import static org.telegram.messenger.LocaleController.getString;
 /** Local, per-owner decoration. Never modifies Telegram's image or gift drawables. */
 public final class ProfileDecor {
     private Layer frame, banner;
+    private LookStrip strip;
+    public View statusAnchor;
 
     private static long owner(BaseFragment f) {
         return UserConfig.getInstance(f.getCurrentAccount()).getClientUserId();
     }
 
     public void bind(BaseFragment f, long user, long dialog, View avatar, View header) {
+        if (strip != null) { strip.remove(); strip=null; }
         if (frame != null) frame.remove();
         if (banner != null) banner.remove();
         frame = banner = null;
         long id = owner(f);
-        if (id <= 0 || SofntConfig.isStreamerMode() || (user != 0 && user != id)
-                || (dialog != 0 && dialog != id)) return;
+        if (id <= 0 || SofntConfig.isStreamerMode()) return;
+        if (user>0 && user!=id) {
+            if (avatar!=null && f.getFragmentView() instanceof android.widget.FrameLayout && !ChatTags.read(f,user).isEmpty())
+                strip=LookStrip.profile(f,(android.widget.FrameLayout)f.getFragmentView(),avatar,statusAnchor,user);
+            return;
+        }
+        if (dialog!=0 && dialog!=id) return;
         ProfileData data = ProfileDataStore.getOwn(id);
+        if (avatar != null && f.getFragmentView() instanceof android.widget.FrameLayout)
+            strip=LookStrip.profile(f,(android.widget.FrameLayout)f.getFragmentView(),avatar,statusAnchor,id);
         if (avatar != null) frame = Layer.attach(avatar, true, read(data.frameJson));
         if (header != null) banner = Layer.attach(header, false, read(data.bannerJson));
     }
@@ -46,7 +56,7 @@ public final class ProfileDecor {
         return s.matches("#[0-9a-fA-F]{6}");
     }
 
-    private static JSONObject read(String raw) {
+    static JSONObject read(String raw) {
         if (raw == null || raw.isEmpty()) return null;
         try {
             JSONObject o = new JSONObject(raw);
@@ -55,18 +65,50 @@ public final class ProfileDecor {
         return null;
     }
 
-    private static final class Layer extends Drawable implements View.OnLayoutChangeListener {
+    static final class Layer extends Drawable implements View.OnLayoutChangeListener {
         final View host;
         final boolean ring;
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Matrix matrix = new Matrix();
         final Runnable tick = this::invalidateSelf;
         boolean moving;
-        int first, last;
+        int first, last, opacity=255;
+        float width=.055f;
+        boolean borderOnly=true;
+        ProfileArt art;
+        final Path outline=new Path();
+        final RectF box=new RectF();
+        private Object receiver;
+        private java.lang.reflect.Method radiusMethod;
+        private java.lang.reflect.Field radiusField;
+        private void findRadius() {
+            try {
+                receiver=host.getClass().getMethod("getImageReceiver").invoke(host);
+                try { radiusMethod=receiver.getClass().getMethod("getRoundRadius"); }
+                catch (Exception missing) {
+                    radiusField=org.telegram.messenger.ImageReceiver.class.getDeclaredField("roundRadius");
+                    radiusField.setAccessible(true);
+                }
+            } catch (Exception ignored) {}
+        }
+        private float radius(float side) {
+            try {
+                Object value=radiusMethod!=null ? radiusMethod.invoke(receiver) :
+                        radiusField==null ? null : radiusField.get(receiver);
+                if (value instanceof int[]) return Math.min(side/2,((int[])value)[0]);
+                if (value instanceof Number) return Math.min(side/2,((Number)value).floatValue());
+            } catch (Exception ignored) {}
+            return side/2;
+        }
 
         static Layer attach(View host, boolean ring, JSONObject style) {
             if (style == null) return null;
             Layer layer = new Layer(host, ring);
+            layer.width=style.optInt("width",6)/100f;
+            layer.opacity=Math.round(style.optInt("opacity",ring ? 100 : 65)*2.55f);
+            layer.borderOnly=style.optBoolean("border",true);
+            String file=style.optString("file");
+            if (!file.isEmpty()) layer.art=new ProfileArt(host,file,ring ? 512 : 1440,layer::invalidateSelf);
             layer.update(style.optString("from"), style.optString("to"), style.optBoolean("motion"));
             return layer;
         }
@@ -74,6 +116,7 @@ public final class ProfileDecor {
         Layer(View host, boolean ring) {
             this.host = host;
             this.ring = ring;
+            if (ring) findRadius();
             if (ring) paint.setStyle(Paint.Style.STROKE);
             else paint.setAlpha(132);
             host.addOnLayoutChangeListener(this);
@@ -81,6 +124,7 @@ public final class ProfileDecor {
         }
 
         void remove() {
+            if (art!=null) art.release();
             host.removeCallbacks(tick);
             host.removeOnLayoutChangeListener(this);
             host.getOverlay().remove(this);
@@ -102,7 +146,7 @@ public final class ProfileDecor {
             int w = host.getWidth(), h = host.getHeight();
             setBounds(0, 0, w, h);
             if (w <= 0 || h <= 0) return;
-            paint.setStrokeWidth(Math.max(1f, Math.min(w,h) * .055f));
+            paint.setStrokeWidth(Math.max(1f, Math.min(w,h) * width));
             paint.setShader(ring
                     ? new SweepGradient(w/2f, h/2f, new int[]{first,last,first}, null)
                     : new LinearGradient(0, 0, w, 0, first, last, Shader.TileMode.MIRROR));
@@ -117,10 +161,30 @@ public final class ProfileDecor {
             if (ring) matrix.setRotate(360 * phase, w/2, h/2);
             else matrix.setTranslate(2 * w * phase, 0);
             paint.getShader().setLocalMatrix(matrix);
-            if (ring) canvas.drawCircle(w/2, h/2, Math.max(0, (Math.min(w,h)-paint.getStrokeWidth())/2), paint);
-            else canvas.drawRect(0, 0, w, h, paint);
+            float r=ring ? radius(Math.min(w,h)) : 0;
+            float stroke=paint.getStrokeWidth();
+            if (art!=null) {
+                int save=canvas.save();
+                outline.reset();
+                box.set(0,0,w,h);
+                outline.addRoundRect(box,r,r,Path.Direction.CW);
+                if (ring && borderOnly) {
+                    box.inset(stroke,stroke);
+                    float inner=Math.max(0,r-stroke);
+                    outline.addRoundRect(box,inner,inner,Path.Direction.CCW);
+                }
+                canvas.clipPath(outline);
+                art.draw(canvas,w,h,true,opacity);
+                canvas.restoreToCount(save);
+                return;
+            }
+            if (ring) {
+                float edge=stroke/2;
+                float corner=Math.max(0,r-edge);
+                canvas.drawRoundRect(edge,edge,w-edge,h-edge,corner,corner,paint);
+            } else canvas.drawRect(0,0,w,h,paint);
             if (moving) host.removeCallbacks(tick);
-            if (animate && host.isShown()) host.postDelayed(tick, 33);
+            if (animate && host.isShown()) host.postDelayed(tick,33);
         }
 
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
@@ -202,8 +266,17 @@ public final class ProfileDecor {
     private static void save(BaseFragment f, long id, boolean ring, String json) {
         if (owner(f) != id) return;
         ProfileDataStore.Editor editor = ProfileDataStore.edit(id);
+        if (ring && !json.isEmpty()) {
+            JSONObject prior=read(ProfileDataStore.getOwn(id).frameJson);
+            JSONObject next=read(json);
+            if (prior!=null && next!=null) {
+                LookActivity.put(next,"width",prior.optInt("width",6));
+                json=next.toString();
+            }
+        }
         if (ring) editor.setFrameJson(json);
         else editor.setBannerJson(json);
         editor.apply();
+        if (f instanceof LookActivity) ((LookActivity) f).refresh();
     }
 }
