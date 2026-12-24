@@ -71,11 +71,18 @@ public class Run {
         assert b.search("20000").label.equals(x);
         assert b.search("7(777)123-45-67").owner==1;
         assert b.list(1,1).size()==3;
+        assert b.firstBound(1).equals(x);
+        assert b.additional(1,"+2(000)0").equals(java.util.List.of(y,z));
+        assert b.additional(1,"+10000").equals(java.util.List.of(x,y,z));
+        assert b.additional(3,x).isEmpty();
         assert b.change(1,PRIMARY,x,0);
         assert b.change(1,PRIMARY,y,0);
         assert b.primary(1).equals(y);
+        assert b.firstBound(1).equals(y);
+        assert b.additional(1,y).equals(java.util.List.of(x,z));
         assert b.change(1,UNBIND,y,0);
         assert b.primary(1)==null && b.search(y)==null;
+        assert b.additional(1,x).equals(java.util.List.of(z));
         assert b.list(2,1).size()==2 && b.list(1,1).size()==3;
         assert !b.change(1,PRIMARY,y,0);
         assert !b.change(2,REMOVE,y,0);
@@ -89,6 +96,7 @@ public class Run {
         assert b.primary(1).equals(y);
         assert b.change(1,TRANSFER,y,2);
         assert b.primary(1)==null && b.search(y)==null;
+        assert b.additional(1,x).equals(java.util.List.of(z));
         assert !b.change(1,BIND,y,0);
         assert b.change(2,BIND,y,0);
         assert b.change(2,PRIMARY,y,0);
@@ -97,6 +105,8 @@ public class Run {
         assert b.search("+12345").label.equals("+12345");
         b.getWritableDatabase().execSQL("REOPEN");
         assert b.primary(2).equals(y) && b.search(y).owner==2;
+        assert b.additional(2,y).equals(java.util.List.of("+12345"));
+        assert b.additional(1,x).isEmpty();
         assert b.change(2,RESET,y,0) && b.primary(2)==null;
         assert b.search(z)==null;
     }

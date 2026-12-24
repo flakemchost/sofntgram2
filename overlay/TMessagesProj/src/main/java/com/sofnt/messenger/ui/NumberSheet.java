@@ -7,6 +7,12 @@ import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.View;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ClickableSpan;
+import android.text.TextPaint;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.ForegroundColorSpanThemable;
 import android.widget.*;
 import com.sofnt.messenger.SofntConfig;
 import com.sofnt.messenger.profile.SofntPhone;
@@ -36,6 +42,43 @@ public final class NumberSheet {
         target=id==0 ? actor : id;
     }
     public static void open(BaseFragment f,long id) { new NumberSheet(f,id).show(); }
+    /** Use the username cell's own localized sentence, wrapping and theme color. */
+    public static CharSequence also(BaseFragment f, long id, String shown, CharSequence fallback,
+                                    Theme.ResourcesProvider provider) {
+        if (id <= 0 || shown == null || SofntConfig.isStreamerMode()) return fallback;
+        List<String> labels = NumberBook.get().additional(id, shown);
+        if (labels.isEmpty()) return fallback;
+        SpannableStringBuilder result = new SpannableStringBuilder(getString(R.string.UsernameAlso));
+        String key = "%1$s";
+        int offset = result.toString().indexOf(key);
+        if (offset < 0) {
+            key = "%s";
+            offset = result.toString().indexOf(key);
+        }
+        if (offset < 0) return fallback;
+        SpannableStringBuilder list = new SpannableStringBuilder();
+        final int account = f.getCurrentAccount();
+        final long viewer = UserConfig.getInstance(account).getClientUserId();
+        for (String label : labels) {
+            if (list.length() > 0) list.append(", ");
+            int start = list.length();
+            list.append(label);
+            list.setSpan(new ClickableSpan() {
+                @Override public void updateDrawState(TextPaint paint) { paint.setUnderlineText(false); }
+                @Override public void onClick(View view) {
+                    if (account != f.getCurrentAccount() || viewer != UserConfig.getInstance(account).getClientUserId()) return;
+                    NumberSheet sheet = new NumberSheet(f, id);
+                    if (!sheet.active()) return;
+                    Entry entry = sheet.book.search(label);
+                    if (entry != null && entry.owner == id) sheet.options(entry);
+                }
+            }, start, list.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            list.setSpan(new ForegroundColorSpanThemable(Theme.key_chat_messageLinkIn, provider),
+                    start, list.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return result.replace(offset, offset + key.length(), list);
+    }
+
     private boolean active() {
         return actor>0 && context!=null && fragment.getParentActivity()==context &&
                 UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId()==actor &&

@@ -143,7 +143,7 @@ public final class LookActivity extends SofntRowsActivity {
     }
     private void preview(ProfileData data,boolean onlyIcons) {
         FrameLayout canvas=new FrameLayout(getParentActivity());
-        canvas.setLayoutParams(new FrameLayout.LayoutParams(-1,dp(onlyIcons?76:202)));
+        canvas.setLayoutParams(new FrameLayout.LayoutParams(-1,dp(onlyIcons?96:222)));
         canvas.setBackgroundColor(0xff203650);
         if (!onlyIcons) {
             View backdrop=new View(getParentActivity());
@@ -166,7 +166,7 @@ public final class LookActivity extends SofntRowsActivity {
             if (ring) previewLayer=rim;
         }
         View strip=LookStrip.icons(this,getParentActivity(),owner,false);
-        canvas.addView(strip,new FrameLayout.LayoutParams(-1,dp(64),Gravity.BOTTOM));
+        canvas.addView(strip,new FrameLayout.LayoutParams(-1,dp(92),Gravity.BOTTOM));
         view(canvas);
     }
     private void edit(JSONObject existing) {

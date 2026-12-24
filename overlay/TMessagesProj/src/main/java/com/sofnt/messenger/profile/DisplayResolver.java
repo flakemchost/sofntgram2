@@ -75,12 +75,16 @@ public final class DisplayResolver {
         if (fake != null && !SofntPhone.digits(fake).equals(SofntPhone.digits(realPhone))) {
             return new Value(fake, Source.CHANGED); // shown exactly as it was typed
         }
+        if (realPhone == null || realPhone.isEmpty()) {
+            String bound = NumberBook.get().firstBound(userId);
+            if (bound != null) return new Value(bound, Source.CHANGED);
+        }
         return new Value(realPhone, Source.REAL);
     }
 
     /** True when there is a changed phone for this profile (so the phone row must exist even if Telegram gives no number). */
     public static boolean hasChangedPhone(long userId, boolean isOwn) {
-        return NumberBook.get().primary(userId) != null || SofntPhone.fromStored(dataFor(userId, isOwn).phone) != null;
+        return NumberBook.get().firstBound(userId) != null || SofntPhone.fromStored(dataFor(userId, isOwn).phone) != null;
     }
 
     /** @param realCount the number Telegram reports, or null when unknown */

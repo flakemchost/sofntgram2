@@ -23,7 +23,6 @@ public final class SofntProfileExtras {
         long id = owner(f);
         if (id == 0 || SofntConfig.isStreamerMode()) return result;
         if (target == 0) target = id;
-        result.add(new ProfileExtras(ProfileExtras.Tool.NUMBERS, target, getString(R.string.SofntNumbers)));
         if (target != id) {
             result.add(new ProfileExtras(ProfileExtras.Tool.TAGS, target, getString(R.string.SofntTagsTitle)));
             org.telegram.tgnet.TLRPC.User user = org.telegram.messenger.MessagesController.getInstance(f.getCurrentAccount()).getUser(target);
@@ -36,7 +35,6 @@ public final class SofntProfileExtras {
 
     public static void tap(BaseFragment f, ProfileExtras row) {
         if (SofntConfig.isStreamerMode() || f.getParentActivity() == null) return;
-        if (row.tool == ProfileExtras.Tool.NUMBERS) { NumberSheet.open(f, row.target); return; }
         if (row.tool == ProfileExtras.Tool.TAGS) { ChatTags.edit(f, row.target); return; }
         if (row.tool == ProfileExtras.Tool.PRESENCE) { ContactLog.show(f, row.target); return; }
         if (row.url == null) { f.presentFragment(new LookActivity(3)); return; }

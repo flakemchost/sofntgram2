@@ -799,6 +799,8 @@ import profile_decor
 profile_decor.install(J, patch)
 import look_hooks
 look_hooks.install(J)
+import profile_header
+profile_header.install(J)
 
 for event, method in (("Resume", "start"), ("Pause", "stop")):
     anchor = "        com.sofnt.messenger.ui.SofntThemeRuntime.on" + event + ("(this);\n" if event == "Resume" else "();\n")
@@ -806,7 +808,9 @@ for event, method in (("Resume", "start"), ("Pause", "stop")):
 
 # Virtual identifiers open the local sheet. Never send them to the dialer.
 anchor = "        DisplayResolver.Value v = DisplayResolver.phone(user.id, own, user.phone);\n"
-patch(PA, anchor, anchor + """        if (!v.isHidden() && com.sofnt.messenger.profile.localdata.NumberBook.get().primary(user.id) != null) {
+patch(PA, anchor, anchor + """        if (own && ExteraConfig.getHidePhoneNumber()) return true;
+        if (v.isChanged() && (com.sofnt.messenger.profile.localdata.NumberBook.get().primary(user.id) != null ||
+                (TextUtils.isEmpty(user.phone) && v.text.equals(com.sofnt.messenger.profile.localdata.NumberBook.get().firstBound(user.id))))) {
             com.sofnt.messenger.ui.NumberSheet.open(this, user.id);
             return true;
         }

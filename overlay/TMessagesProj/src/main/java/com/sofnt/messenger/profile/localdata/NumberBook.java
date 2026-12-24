@@ -60,6 +60,27 @@ public final class NumberBook extends SQLiteOpenHelper {
         }
         return rows;
     }
+    /** Public subset in insertion order. Never use the owner's private list here. */
+    public List<String> additional(long target, String displayed) {
+        List<String> result = new ArrayList<>();
+        if (target <= 0) return result;
+        String current = SofntPhone.digits(displayed);
+        for (Entry entry : list(0, target)) {
+            String label = SofntPhone.fromStored(entry.label);
+            if (entry.bound && !entry.main && label != null && !current.equals(SofntPhone.digits(label)))
+                result.add(label);
+        }
+        return result;
+    }
+
+    public String firstBound(long target) {
+        try (Cursor c=getReadableDatabase().rawQuery(
+                "SELECT label FROM numbers WHERE bound=? ORDER BY main DESC,rowid LIMIT 1",
+                new String[]{String.valueOf(target)})) {
+            return c.moveToFirst() ? SofntPhone.fromStored(c.getString(0)) : null;
+        }
+    }
+
     public String primary(long target) {
         try (Cursor c=getReadableDatabase().rawQuery("SELECT label FROM numbers WHERE bound=? AND main=1",new String[]{String.valueOf(target)})) {
             return c.moveToFirst() ? SofntPhone.fromStored(c.getString(0)) : null;

@@ -27,15 +27,54 @@ public final class ProfileDecor {
     private Layer frame, banner;
     private LookStrip strip;
     public View statusAnchor;
+    private int reserved = -1;
+
+    /** The height is queried during measurement, before the posted bind runs. */
+    public int reserve(BaseFragment f, long user, long dialog) {
+        if (reserved >= 0) return reserved;
+        long id = owner(f);
+        if (id <= 0 || SofntConfig.isStreamerMode()) return 0;
+        if (user > 0 && user != id) {
+            reserved = ChatTags.read(f,user).isEmpty() ? 0 : LookStrip.space(1);
+        } else if (dialog == 0 || dialog == id) {
+            ProfileData data = ProfileDataStore.getOwn(id);
+            int count = (LookActivity.read(data,false).isEmpty() ? 0 : 1)
+                    + (LookActivity.read(data,true).isEmpty() ? 0 : 1);
+            reserved = LookStrip.space(count);
+        } else reserved = 0;
+        return reserved;
+    }
+
+    /** Called inside TopView.onDraw, between its native fill and the gift pattern. */
+    public void drawBanner(Canvas canvas, int width, float edge, int actions) {
+        if (strip != null) strip.setBottom(edge - actions);
+        if (banner == null || width <= 0 || edge <= 0 || SofntConfig.isStreamerMode()) return;
+        int height = Math.min(banner.host.getHeight(), (int) edge);
+        if (height <= 0) return;
+        int save = canvas.save();
+        try {
+            if (canvas.clipRect(0, 0, width, height)) banner.render(canvas, width, height);
+        } finally {
+            canvas.restoreToCount(save);
+        }
+    }
 
     private static long owner(BaseFragment f) {
         return UserConfig.getInstance(f.getCurrentAccount()).getClientUserId();
     }
 
     public void bind(BaseFragment f, long user, long dialog, View avatar, View header) {
+        int oldHeight = reserved;
+        reserved = -1;
+        int newHeight = reserve(f, user, dialog);
+        if (oldHeight != newHeight && f.getFragmentView() != null) f.getFragmentView().requestLayout();
+        if (header != null) header.invalidate();
         if (strip != null) { strip.remove(); strip=null; }
         if (frame != null) frame.remove();
-        if (banner != null) banner.remove();
+        if (banner != null) {
+            banner.remove();
+            banner.host.invalidate();
+        }
         frame = banner = null;
         long id = owner(f);
         if (id <= 0 || SofntConfig.isStreamerMode()) return;
@@ -49,7 +88,9 @@ public final class ProfileDecor {
         if (avatar != null && f.getFragmentView() instanceof android.widget.FrameLayout)
             strip=LookStrip.profile(f,(android.widget.FrameLayout)f.getFragmentView(),avatar,statusAnchor,id);
         if (avatar != null) frame = Layer.attach(avatar, true, read(data.frameJson));
-        if (header != null) banner = Layer.attach(header, false, read(data.bannerJson));
+        if (header != null) {
+            banner = Layer.create(header, false, read(data.bannerJson), false);
+        }
     }
 
     private static boolean valid(String s) {
@@ -70,7 +111,12 @@ public final class ProfileDecor {
         final boolean ring;
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Matrix matrix = new Matrix();
-        final Runnable tick = this::invalidateSelf;
+        final boolean overlay;
+        final Runnable tick = this::redraw;
+        private void redraw() {
+            if (overlay) invalidateSelf();
+            else host.invalidate();
+        }
         boolean moving;
         int first, last, opacity=255;
         float width=.055f;
@@ -102,32 +148,37 @@ public final class ProfileDecor {
         }
 
         static Layer attach(View host, boolean ring, JSONObject style) {
+            return create(host,ring,style,true);
+        }
+        static Layer create(View host, boolean ring, JSONObject style, boolean overlay) {
             if (style == null) return null;
-            Layer layer = new Layer(host, ring);
+            Layer layer = new Layer(host, ring, overlay);
             layer.width=style.optInt("width",6)/100f;
             layer.opacity=Math.round(style.optInt("opacity",ring ? 100 : 65)*2.55f);
             layer.borderOnly=style.optBoolean("border",true);
             String file=style.optString("file");
-            if (!file.isEmpty()) layer.art=new ProfileArt(host,file,ring ? 512 : 1440,layer::invalidateSelf);
+            if (!file.isEmpty()) layer.art=new ProfileArt(host,file,ring ? 512 : 1440,layer::redraw);
             layer.update(style.optString("from"), style.optString("to"), style.optBoolean("motion"));
             return layer;
         }
 
-        Layer(View host, boolean ring) {
+        Layer(View host, boolean ring) { this(host,ring,true); }
+        private Layer(View host, boolean ring, boolean overlay) {
+            this.overlay=overlay;
             this.host = host;
             this.ring = ring;
             if (ring) findRadius();
             if (ring) paint.setStyle(Paint.Style.STROKE);
             else paint.setAlpha(132);
             host.addOnLayoutChangeListener(this);
-            host.getOverlay().add(this);
+            if (overlay) host.getOverlay().add(this);
         }
 
         void remove() {
             if (art!=null) art.release();
             host.removeCallbacks(tick);
             host.removeOnLayoutChangeListener(this);
-            host.getOverlay().remove(this);
+            if (overlay) host.getOverlay().remove(this);
         }
 
         void update(String a, String b, boolean motion) {
@@ -150,12 +201,15 @@ public final class ProfileDecor {
             paint.setShader(ring
                     ? new SweepGradient(w/2f, h/2f, new int[]{first,last,first}, null)
                     : new LinearGradient(0, 0, w, 0, first, last, Shader.TileMode.MIRROR));
-            invalidateSelf();
+            redraw();
         }
 
         @Override public void draw(Canvas canvas) {
+            render(canvas,getBounds().width(),getBounds().height());
+        }
+
+        void render(Canvas canvas,float w,float h) {
             if (getBounds().isEmpty() || paint.getShader() == null) return;
-            float w = getBounds().width(), h = getBounds().height();
             boolean animate = moving && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled());
             float phase = animate ? SystemClock.uptimeMillis() % 8000L / 8000f : 0;
             if (ring) matrix.setRotate(360 * phase, w/2, h/2);

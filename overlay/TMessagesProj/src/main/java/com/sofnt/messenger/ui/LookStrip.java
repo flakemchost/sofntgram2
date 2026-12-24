@@ -46,56 +46,112 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
         v.setBackground(glass(color));
         return v;
     }
-    static HorizontalScrollView icons(BaseFragment f,Context c,long id,boolean drawer) {
-        HorizontalScrollView scroll=new HorizontalScrollView(c);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setFillViewport(true);
-        LinearLayout row=new LinearLayout(c);
-        row.setGravity(Gravity.CENTER);
-        scroll.addView(row,new FrameLayout.LayoutParams(-2,-1));
+    private float bottom = -1;
+    void setBottom(float value) {
+        if (bottom == value) return;
+        bottom=value;
+        // The native header paints after pre-draw. Account for the first frame
+        // and the last frame of a snap even when the avatar is static.
+        root.postInvalidateOnAnimation();
+    }
+    static int space(int rows) { return rows<=0 ? 0 : rows*dp(38); }
+    static float fit(float available, int height) {
+        return Math.min(1f,Math.max(0f,(available-height)/dp(7f)));
+    }
+
+    private static View artwork(Context c,String file) {
+        return new View(c) {
+            final ProfileArt art=new ProfileArt(this,file,dp(72),this::invalidate);
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                art.draw(canvas,getWidth(),getHeight(),false,255);
+            }
+        };
+    }
+
+    private static View badge(Context c, ProfileExtras item, String file, int color, boolean drawer) {
+        LinearLayout pill=new LinearLayout(c);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        int inset=dp(drawer ? 6 : 9);
+        pill.setPadding(inset,0,inset,0);
+        GradientDrawable background=glass(color);
+        background.setCornerRadius(dp(11));
+        pill.setBackground(background);
+        if (!file.isEmpty()) {
+            LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(dp(20),dp(20));
+            icon.setMarginEnd(dp(5));
+            pill.addView(artwork(c,file),icon);
+        }
+        TextView text=chip(c,item.label,color);
+        text.setBackground(null);
+        text.setPadding(0,0,0,0);
+        text.setTextSize(drawer ? 12 : 14);
+        text.setMaxWidth(dp(drawer ? 108 : 240));
+        text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        pill.addView(text,-2,-1);
+        return pill;
+    }
+
+    private static View social(Context c,ProfileExtras item,String file,int color) {
+        FrameLayout box=new FrameLayout(c);
+        View icon;
+        if (file.isEmpty()) {
+            ImageView image=new ImageView(c);
+            String host=java.net.URI.create(item.url).getHost().toLowerCase(java.util.Locale.ROOT);
+            int resource=android.R.drawable.ic_menu_share;
+            if (host.equals("t.me") || host.endsWith(".t.me")) resource=android.R.drawable.ic_menu_send;
+            else if (host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtu.be"))
+                resource=android.R.drawable.ic_media_play;
+            else if (host.equals("instagram.com") || host.endsWith(".instagram.com"))
+                resource=android.R.drawable.ic_menu_camera;
+            image.setImageResource(resource);
+            image.setColorFilter(Color.WHITE);
+            icon=image;
+        } else icon=artwork(c,file);
+        GradientDrawable fill=glass(color);
+        fill.setCornerRadius(dp(9));
+        box.setBackground(fill);
+        box.addView(icon,new FrameLayout.LayoutParams(dp(21),dp(21),Gravity.CENTER));
+        return box;
+    }
+
+    /** Dedicated scroll lanes so a long badge cannot push every link off screen. */
+    static LinearLayout icons(BaseFragment f,Context c,long id,boolean drawer) {
+        LinearLayout stack=new LinearLayout(c);
+        stack.setOrientation(LinearLayout.VERTICAL);
+        stack.setGravity(Gravity.CENTER);
         ProfileData data=ProfileDataStore.getOwn(id);
         for (boolean link:new boolean[]{false,true}) {
             if (link && drawer) break;
+            LinearLayout row=new LinearLayout(c);
+            row.setGravity(Gravity.CENTER);
+            if (link) {
+                GradientDrawable tray=glass(0x263243);
+                tray.setCornerRadius(dp(13));
+                row.setBackground(tray);
+                row.setPadding(dp(3),0,dp(3),0);
+            }
             for (JSONObject o:LookActivity.read(data,link)) {
                 if (drawer && !o.optBoolean("drawer",true)) continue;
                 ProfileExtras item=ProfileExtras.parse(o.optString("line"),link).get(0);
                 String file=o.optString("file");
                 int color=o.optInt("color",0x386aac);
-                View v;
-                int size=dp(drawer ? 28 : 22);
-                if (!file.isEmpty()) {
-                    v=new View(c) {
-                        final ProfileArt art=new ProfileArt(this,file,dp(68),this::invalidate);
-                        @Override protected void onDraw(Canvas canvas) {
-                            super.onDraw(canvas);
-                            canvas.save();
-                            canvas.translate(dp(2),dp(2));
-                            art.draw(canvas,getWidth()-dp(4),getHeight()-dp(4),false,255);
-                            canvas.restore();
-                        }
-                    };
-                    if (link) v.setBackground(glass(color));
-                } else if (link) {
-                    ImageView image=new ImageView(c);
-                    String host=java.net.URI.create(item.url).getHost().toLowerCase(java.util.Locale.ROOT);
-                    int icon=android.R.drawable.ic_menu_share;
-                    if (host.equals("t.me") || host.endsWith(".t.me")) icon=android.R.drawable.ic_menu_send;
-                    else if (host.contains("youtube.") || host.equals("youtu.be")) icon=android.R.drawable.ic_media_play;
-                    else if (host.contains("instagram.")) icon=android.R.drawable.ic_menu_camera;
-                    image.setImageResource(icon);
-                    image.setColorFilter(Color.WHITE);
-                    image.setPadding(dp(4),dp(4),dp(4),dp(4));
-                    image.setBackground(glass(color));
-                    v=image;
-                } else v=chip(c,item.label,color);
+                View v=link ? social(c,item,file,color) : badge(c,item,file,color,drawer);
                 v.setContentDescription(item.label);
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(link||!file.isEmpty()?size:-2,size);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
+                        link?dp(32):-2,dp(drawer?26:(link?28:30)));
                 lp.setMargins(dp(3),0,dp(3),0);
                 row.addView(v,lp);
-                if (f!=null && !(f instanceof LookActivity)) v.setOnClickListener(x -> SofntProfileExtras.tap(f,item));
+                if (f!=null && !(f instanceof LookActivity))
+                    v.setOnClickListener(x -> SofntProfileExtras.tap(f,item));
             }
+            if (row.getChildCount()==0) continue;
+            HorizontalScrollView scroll=new HorizontalScrollView(c);
+            scroll.setHorizontalScrollBarEnabled(false);
+            scroll.addView(row,new FrameLayout.LayoutParams(-2,dp(drawer?28:34),Gravity.CENTER_VERTICAL));
+            stack.addView(scroll,new LinearLayout.LayoutParams(-2,dp(drawer?30:38)));
         }
-        return scroll;
+        return stack;
     }
     private LookStrip(ViewGroup root,View avatar,View status,boolean drawer) {
         this.root=root;
@@ -107,12 +163,16 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
     }
     static LookStrip profile(BaseFragment f,FrameLayout root,View avatar,View status,long id) {
         LookStrip holder=new LookStrip(root,avatar,status,false);
-        HorizontalScrollView bar;
+        View bar;
+        int lanes;
         if (id==UserConfig.getInstance(f.getCurrentAccount()).getClientUserId()) {
-            bar=icons(f,root.getContext(),id,false);
+            LinearLayout stack=icons(f,root.getContext(),id,false);
+            lanes=stack.getChildCount();
+            bar=stack;
         } else {
-            bar=new HorizontalScrollView(root.getContext());
-            bar.setHorizontalScrollBarEnabled(false);
+            HorizontalScrollView scroll=new HorizontalScrollView(root.getContext());
+            scroll.setHorizontalScrollBarEnabled(false);
+            bar=scroll;
             LinearLayout tags=ChatTags.chips(f,ChatTags.read(f,id),null);
             for (int i=0;i<tags.getChildCount();i++) {
                 View chip=tags.getChildAt(i);
@@ -120,12 +180,14 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
                 chip.setOnClickListener(v -> ChatTags.edit(f,id));
             }
             tags.setGravity(Gravity.CENTER);
-            bar.addView(tags,new FrameLayout.LayoutParams(-2,-1));
+            scroll.addView(tags,new FrameLayout.LayoutParams(-2,-1));
+            lanes=tags.getChildCount()>0 ? 1 : 0;
         }
-        if (((ViewGroup)bar.getChildAt(0)).getChildCount()==0) { holder.remove(); return null; }
+        if (lanes==0) { holder.remove(); return null; }
         holder.strip=bar;
-        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-2,dp(28),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-2,space(lanes),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         params.setMargins(dp(12),0,dp(12),0);
+        bar.setVisibility(View.INVISIBLE);
         root.addView(bar,params);
         return holder;
     }
@@ -182,10 +244,13 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
         root.getLocationInWindow(base);
         View anchor=status!=null && status.isShown() && status.getHeight()>0 ? status : avatar;
         anchor.getLocationInWindow(pos);
-        float bottom=pos[1]-base[1]+anchor.getHeight()*anchor.getScaleY();
-        float y=bottom+(anchor==avatar ? dp(66) : dp(1));
-        boolean visible=!SofntConfig.isStreamerMode() && avatar.isShown() &&
+        float subtitleEnd=pos[1]-base[1]+anchor.getHeight()*anchor.getScaleY();
+        float y=subtitleEnd+(anchor==avatar ? dp(66) : dp(3));
+        float available=bottom-y;
+        float alpha=fit(available,strip.getHeight());
+        boolean visible=alpha>0 && !SofntConfig.isStreamerMode() && avatar.isShown() &&
                 avatar.getWidth()*avatar.getScaleX()>dp(52) && y>dp(80) && y<root.getHeight();
+        strip.setAlpha(alpha);
         strip.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
         strip.setTranslationY(y-strip.getTop());
         return true;
