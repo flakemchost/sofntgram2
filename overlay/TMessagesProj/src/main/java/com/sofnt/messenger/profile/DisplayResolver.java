@@ -1,6 +1,7 @@
 package com.sofnt.messenger.profile;
 
 import com.sofnt.messenger.SofntConfig;
+import com.sofnt.messenger.profile.localdata.NumberBook;
 import com.sofnt.messenger.profile.localdata.ProfileData;
 import com.sofnt.messenger.profile.localdata.ProfileDataStore;
 
@@ -68,6 +69,8 @@ public final class DisplayResolver {
         if (SofntConfig.isStreamerMode()) {
             return new Value(HIDDEN_TEXT, Source.HIDDEN);
         }
+        String main = NumberBook.get().primary(userId);
+        if (main != null) return new Value(main, Source.CHANGED);
         String fake = SofntPhone.fromStored(dataFor(userId, isOwn).phone);
         if (fake != null && !SofntPhone.digits(fake).equals(SofntPhone.digits(realPhone))) {
             return new Value(fake, Source.CHANGED); // shown exactly as it was typed
@@ -77,7 +80,7 @@ public final class DisplayResolver {
 
     /** True when there is a changed phone for this profile (so the phone row must exist even if Telegram gives no number). */
     public static boolean hasChangedPhone(long userId, boolean isOwn) {
-        return SofntPhone.fromStored(dataFor(userId, isOwn).phone) != null;
+        return NumberBook.get().primary(userId) != null || SofntPhone.fromStored(dataFor(userId, isOwn).phone) != null;
     }
 
     /** @param realCount the number Telegram reports, or null when unknown */

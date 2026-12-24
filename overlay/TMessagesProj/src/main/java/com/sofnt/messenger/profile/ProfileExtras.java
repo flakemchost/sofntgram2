@@ -10,7 +10,20 @@ public final class ProfileExtras {
     public final String label;
     public final String url;
 
+    public enum Tool { NUMBERS, PRESENCE, TAGS }
+    public final Tool tool;
+    public final long target;
+
+    public ProfileExtras(Tool tool, long target, String label) {
+        this.tool = tool;
+        this.target = target;
+        this.label = label;
+        this.url = null;
+    }
+
     private ProfileExtras(String label, String url) {
+        this.tool = null;
+        this.target = 0;
         this.label = label;
         this.url = url;
     }

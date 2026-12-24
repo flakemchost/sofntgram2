@@ -135,6 +135,8 @@ public class ProfileDataStore {
         }
         collectHolders(ownPrefs(), true, digits, null, excludeUserId, out);
         collectHolders(remotePrefs(), false, digits, null, excludeUserId, out);
+        NumberBook.Entry extra = NumberBook.get().search(phoneText);
+        if (extra != null && extra.owner != excludeUserId && !out.contains(extra.owner)) out.add(extra.owner);
         return out;
     }
 

@@ -37,10 +37,21 @@ public final class SofntProfileExtras {
         return out.toString();
     }
 
-    public static List<ProfileExtras> rows(BaseFragment f) {
+    public static List<ProfileExtras> rows(BaseFragment f, long target) {
         List<ProfileExtras> result = new ArrayList<>();
         long id = owner(f);
         if (id == 0 || SofntConfig.isStreamerMode()) return result;
+        if (target == 0) target = id;
+        result.add(new ProfileExtras(ProfileExtras.Tool.NUMBERS, target, getString(R.string.SofntNumbers)));
+        if (target != id) {
+            String tags = ChatTags.read(f, target);
+            result.add(new ProfileExtras(ProfileExtras.Tool.TAGS, target, tags.isEmpty() ?
+                    getString(R.string.SofntTagsTitle) : "#" + tags.replace(", ", "  #")));
+            org.telegram.tgnet.TLRPC.User user = org.telegram.messenger.MessagesController.getInstance(f.getCurrentAccount()).getUser(target);
+            if (user != null && user.contact && !user.bot)
+                result.add(new ProfileExtras(ProfileExtras.Tool.PRESENCE, target, getString(R.string.SofntLogTitle)));
+            return result;
+        }
         ProfileData data = ProfileDataStore.getOwn(id);
         for (boolean links : new boolean[]{false, true}) {
             try {
@@ -86,6 +97,9 @@ public final class SofntProfileExtras {
 
     public static void tap(BaseFragment f, ProfileExtras row) {
         if (SofntConfig.isStreamerMode() || f.getParentActivity() == null) return;
+        if (row.tool == ProfileExtras.Tool.NUMBERS) { NumberSheet.open(f, row.target); return; }
+        if (row.tool == ProfileExtras.Tool.TAGS) { ChatTags.edit(f, row.target); return; }
+        if (row.tool == ProfileExtras.Tool.PRESENCE) { ContactLog.show(f, row.target); return; }
         if (row.url == null) { edit(f, false); return; }
         f.showDialog(new AlertDialog.Builder(f.getParentActivity())
                 .setTitle(row.label).setMessage(row.url)

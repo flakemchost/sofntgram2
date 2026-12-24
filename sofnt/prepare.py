@@ -56,7 +56,7 @@ for folder, snippet in (("values", "strings_en.xml"), ("values-ru", "strings_ru.
     else:
         # A local tree already prepared before FR-29/30 still needs the new resources.
         for line in read(os.path.join(here, snippet)).splitlines():
-            match = re.match(r'\s*<string name="(SofntLook\w+|SofntExtra\w+|SofntFrame|SofntBanner|SofntDecor\w+|sofnt_menu_design_statusbar_desc)">', line)
+            match = re.match(r'\s*<string name="(SofntLook\w+|SofntExtra\w+|SofntFrame|SofntBanner|SofntDecor\w+|SofntNumbers\w*|SofntTags\w+|SofntLog\w+|sofnt_menu_design_statusbar_desc)">', line)
             if not match:
                 continue
             key = match.group(1)
@@ -223,7 +223,7 @@ patch(PA, "            o.setLongPressSelectionEnabled(false);\n            if (p
       "            o.setLongPressSelectionEnabled(false);\n            if (user.id == getUserConfig().getClientUserId()) {\n                o.add(R.drawable.msg_edit, getString(R.string.SofntEditPhoneAsk), () -> SofntEditors.editPhone(this));\n            }\n"
       "            if (position == phoneRow) {\n                if (false && userInfo != null && userInfo.phone_calls_available) {", M)
 patch(PA, "            if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null ||\n                    (ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())) {\n                return false;\n            }\n",
-      "            if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null || SofntConfig.isStreamerMode() ||\n                    (ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())) {\n                return false;\n            }\n", M)
+      "            if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null || SofntConfig.isStreamerMode() || com.sofnt.messenger.profile.localdata.NumberBook.get().primary(user.id) != null ||\n                    (ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())) {\n                return false;\n            }\n", M)
 patch(PA, "Uri.parse(\"tel:+\" + user.phone)", "Uri.parse(\"tel:+\" + sofntShownPhone(user))", M, count=1)
 patch(PA, "android.content.ClipData.newPlainText(\"label\", \"+\" + user.phone)", "android.content.ClipData.newPlainText(\"label\", \"+\" + sofntShownPhone(user))", M, skip_if="sofntShownPhoneText(user)")
 patch(PA, "            textToCopy = user.phone;\n", "            textToCopy = sofntShownPhone(user);\n", M, skip_if="textToCopy = sofntShownPhoneText(user)")
@@ -797,6 +797,19 @@ import profile_gifts
 profile_gifts.install(J, patch)
 import profile_decor
 profile_decor.install(J, patch)
+
+for event, method in (("Resume", "start"), ("Pause", "stop")):
+    anchor = "        com.sofnt.messenger.ui.SofntThemeRuntime.on" + event + ("(this);\n" if event == "Resume" else "();\n")
+    patch(LA2, anchor, anchor + "        com.sofnt.messenger.ui.ContactLog." + method + "();\n", "ContactLog")
+
+# Virtual identifiers open the local sheet. Never send them to the dialer.
+anchor = "        DisplayResolver.Value v = DisplayResolver.phone(user.id, own, user.phone);\n"
+patch(PA, anchor, anchor + """        if (!v.isHidden() && com.sofnt.messenger.profile.localdata.NumberBook.get().primary(user.id) != null) {
+            com.sofnt.messenger.ui.NumberSheet.open(this, user.id);
+            return true;
+        }
+""", "NumberSheet")
+
 
 # ---------------------------------------------------------------- Gift Sandbox: isolated process for skin modules (Gift API 1.0)
 AL = J + "messenger/ApplicationLoader.java"

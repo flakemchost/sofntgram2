@@ -1,0 +1,203 @@
+package com.sofnt.messenger.ui;
+
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.*;
+import com.sofnt.messenger.SofntConfig;
+import com.sofnt.messenger.profile.SofntPhone;
+import com.sofnt.messenger.profile.localdata.NumberBook;
+import com.sofnt.messenger.profile.localdata.NumberBook.Action;
+import com.sofnt.messenger.profile.localdata.NumberBook.Entry;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ProfileActivity;
+import java.util.ArrayList;
+import java.util.List;
+import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.messenger.LocaleController.getString;
+
+public final class NumberSheet {
+    private final BaseFragment fragment;
+    private final Context context;
+    private final long actor, target;
+    private final NumberBook book=NumberBook.get();
+
+    private NumberSheet(BaseFragment f,long id) {
+        fragment=f;
+        context=f.getParentActivity();
+        actor=UserConfig.getInstance(f.getCurrentAccount()).getClientUserId();
+        target=id==0 ? actor : id;
+    }
+    public static void open(BaseFragment f,long id) { new NumberSheet(f,id).show(); }
+    private boolean active() {
+        return actor>0 && context!=null && fragment.getParentActivity()==context &&
+                UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId()==actor &&
+                !SofntConfig.isStreamerMode();
+    }
+
+    private LinearLayout column() {
+        LinearLayout box=new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16),dp(8),dp(16),dp(8));
+        return box;
+    }
+    private void button(LinearLayout box,int label,Runnable action) {
+        Button b=new Button(context);
+        b.setAllCaps(false);
+        b.setText(getString(label));
+        b.setOnClickListener(v -> action.run());
+        box.addView(b,-1,-2);
+    }
+    private void show() {
+        if (!active()) return;
+        ScrollView scroll=new ScrollView(context);
+        LinearLayout box=column();
+        scroll.addView(box);
+        AlertDialog dialog=new AlertDialog.Builder(context).setTitle(getString(R.string.SofntNumbers))
+                .setView(scroll).setNegativeButton(getString(R.string.Cancel),null).create();
+        TextView note=new TextView(context);
+        note.setText(getString(R.string.SofntNumbersLocal));
+        box.addView(note);
+        List<Entry> entries=book.list(actor,target);
+        for (Entry entry:entries) {
+            LinearLayout card=column();
+            GradientDrawable bg=new GradientDrawable();
+            bg.setCornerRadius(dp(14));
+            bg.setColor(entry.main ? 0xff20597c : 0xff222e3e);
+            card.setBackground(bg);
+            TextView title=new TextView(context);
+            title.setTextColor(0xffffffff);
+            title.setTextSize(21);
+            title.setTextDirection(View.TEXT_DIRECTION_LTR);
+            title.setText(SofntPhone.display(entry.label));
+            card.addView(title,-1,-2);
+            TextView subtitle=new TextView(context);
+            subtitle.setTextColor(0xffbdd7ed);
+            subtitle.setText(getString(R.string.SofntNumbersPhone)+(entry.main ? " • "+getString(R.string.SofntNumbersMain) :
+                    !entry.bound ? " • "+getString(R.string.SofntNumbersOff) : ""));
+            card.addView(subtitle);
+            card.setFocusable(true);
+            card.setOnClickListener(v -> { dialog.dismiss(); options(entry); });
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+            params.topMargin=dp(10);
+            box.addView(card,params);
+        }
+        if (entries.isEmpty()) {
+            TextView empty=new TextView(context);
+            empty.setText(getString(R.string.SofntNumbersEmpty));
+            box.addView(empty);
+        }
+        if (actor==target) button(box,R.string.SofntNumbersAdd,() -> { dialog.dismiss(); input(false); });
+        button(box,R.string.SofntNumbersSearch,() -> { dialog.dismiss(); input(true); });
+        fragment.showDialog(dialog);
+    }
+
+    private void input(boolean search) {
+        if (!active()) return;
+        EditText field=new EditText(context);
+        field.setHint("+2000 0");
+        field.setSingleLine(true);
+        AlertDialog dialog=new AlertDialog.Builder(context)
+                .setTitle(getString(search ? R.string.SofntNumbersSearch : R.string.SofntNumbersAdd))
+                .setView(field).setNegativeButton(getString(R.string.Cancel),null)
+                .setPositiveButton(getString(search ? R.string.SofntNumbersSearch : R.string.Save),null).create();
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (!active()) { dialog.dismiss(); return; }
+            String raw=field.getText().toString();
+            if (SofntPhone.normalize(raw)==null) {
+                field.setError(getString(R.string.SofntPhoneInvalid)); return;
+            }
+            if (!search) {
+                if (!book.change(actor,Action.ADD,raw,0)) {
+                    field.setError(getString(R.string.SofntNumbersTaken)); return;
+                }
+                dialog.dismiss();
+                refresh(0);
+                return;
+            }
+            Entry result=book.search(raw);
+            if (result==null) { field.setError(getString(R.string.SofntNumbersMissing)); return; }
+            dialog.dismiss();
+            fragment.showDialog(new AlertDialog.Builder(context).setTitle(result.label)
+                    .setMessage(getString(R.string.SofntNumbersOwner)+" "+result.owner)
+                    .setPositiveButton(getString(R.string.SofntNumbersOpen),(x,i) -> {
+                        if (!active()) return;
+                        if (result.owner==actor) { open(fragment,actor); return; }
+                        Bundle args=new Bundle();
+                        args.putLong("user_id",result.owner);
+                        if (org.telegram.messenger.MessagesController.getInstance(fragment.getCurrentAccount()).getUser(result.owner)==null)
+                            open(fragment,result.owner);
+                        else fragment.presentFragment(new ProfileActivity(args));
+                    }).setNegativeButton(getString(R.string.Cancel),null).create());
+        }));
+        fragment.showDialog(dialog);
+    }
+
+    private void options(Entry e) {
+        if (!active()) return;
+        ArrayList<String> labels=new ArrayList<>();
+        ArrayList<Runnable> actions=new ArrayList<>();
+        labels.add(getString(R.string.SofntNumbersCopy));
+        actions.add(() -> ((ClipboardManager)context.getSystemService(Context.CLIPBOARD_SERVICE))
+                .setPrimaryClip(ClipData.newPlainText("SoFntGram",e.label)));
+        if (actor==e.owner) {
+            labels.add(getString(e.bound ? R.string.SofntNumbersUnbind : R.string.SofntNumbersBind));
+            actions.add(() -> change(e,e.bound ? Action.UNBIND : Action.BIND,0));
+            if (e.bound) {
+                labels.add(getString(e.main ? R.string.SofntNumbersReset : R.string.SofntNumbersChoose));
+                actions.add(() -> change(e,e.main ? Action.RESET : Action.PRIMARY,0));
+            }
+            labels.add(getString(R.string.SofntNumbersGive));
+            actions.add(() -> accounts(e));
+            labels.add(getString(R.string.SofntNumbersRemove));
+            actions.add(() -> confirm(e,0));
+        }
+        fragment.showDialog(new AlertDialog.Builder(context).setTitle(e.label)
+                .setItems(labels.toArray(new String[0]),(d,i) -> { if (active()) actions.get(i).run(); }).create());
+    }
+
+    private void accounts(Entry e) {
+        ArrayList<String> ids=new ArrayList<>();
+        for (int i=0;i<UserConfig.MAX_ACCOUNT_COUNT;i++) {
+            long id=UserConfig.getInstance(i).getClientUserId();
+            if (id>0 && id!=actor) ids.add(String.valueOf(id));
+        }
+        if (ids.isEmpty()) { toast(R.string.SofntNumbersNoAccounts); return; }
+        fragment.showDialog(new AlertDialog.Builder(context).setTitle(getString(R.string.SofntNumbersGive))
+                .setItems(ids.toArray(new String[0]),(d,i) -> confirm(e,Long.parseLong(ids.get(i)))).create());
+    }
+
+    private void confirm(Entry e,long to) {
+        if (!active()) return;
+        String action=getString(to==0 ? R.string.SofntNumbersRemove : R.string.SofntNumbersGive);
+        fragment.showDialog(new AlertDialog.Builder(context).setTitle(action)
+                .setMessage(e.label+(to==0 ? "?" : " → "+to+"?"))
+                .setNegativeButton(getString(R.string.Cancel),null)
+                .setPositiveButton(action,(d,i) -> change(e,to==0 ? Action.REMOVE : Action.TRANSFER,to)).create());
+    }
+
+    private void toast(int text) { Toast.makeText(context,getString(text),Toast.LENGTH_SHORT).show(); }
+    private void change(Entry e,Action action,long to) {
+        if (!active()) return;
+        if (to!=0) {
+            boolean found=false;
+            for (int i=0;i<UserConfig.MAX_ACCOUNT_COUNT;i++)
+                if (UserConfig.getInstance(i).getClientUserId()==to) found=true;
+            if (!found) { toast(R.string.SofntNumbersNoAccounts); return; }
+        }
+        if (!book.change(actor,action,e.label,to)) toast(R.string.SofntNumbersMissing);
+        refresh(to);
+    }
+    private void refresh(long to) {
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.sofntProfileDataChanged,actor,true);
+        if (to!=0) NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.sofntProfileDataChanged,to,false);
+        show();
+    }
+}
