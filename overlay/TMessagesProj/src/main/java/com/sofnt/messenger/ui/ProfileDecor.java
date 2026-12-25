@@ -213,13 +213,17 @@ public final class ProfileDecor {
             if (style==null) return null;
             Layer layer=new Layer(host,true,true,root);
             layer.init(style);
-            if (layer.background==1 && banner!=null) {
+            if (banner!=null) {
                 layer.copy=banner;
                 banner.rim=layer;
             }
             return layer;
         }
         private Layer rim;
+        private int average;
+        private Paint lift;
+        private final Paint tone=new Paint();
+        private final Paint tintMask=new Paint();
         private float paintedWidth,paintedHeight;
         static Layer create(View host, boolean ring, JSONObject style, boolean overlay) {
             if (style==null) return null;
@@ -370,7 +374,10 @@ public final class ProfileDecor {
             float r=Math.min(side/2,radius(original)*Math.max(0,side-2*extra)/original+extra);
             int save=c.saveLayerAlpha(0,0,w,h,Math.round(opacity*visible));
             try {
-                if (background==1 && copy!=null && copy.opacity>0) {
+                boolean tint=art!=null && background!=0;
+                if (tint) {
+                    // the colour goes into the picture itself, see tinted()
+                } else if (background==1 && copy!=null && copy.opacity>0) {
                     int layer=c.save();
                     c.clipRect(0,0,w,h);
                     copy.host.getLocationInWindow(pos);
@@ -388,7 +395,8 @@ public final class ProfileDecor {
                     int move=c.save();
                     float pad=zoom*factor/2f;
                     c.translate(-pad,-pad);
-                    art.draw(c,w+2*pad,h+2*pad,1,255);
+                    if (tint) tinted(c,w+2*pad,h+2*pad);
+                    else art.draw(c,w+2*pad,h+2*pad,1,255);
                     c.restoreToCount(move);
                 }
                 // Remove the exterior and central opening in a single antialiased pass.
@@ -404,6 +412,47 @@ public final class ProfileDecor {
                 }
                 c.drawPath(outline,cut);
             } finally { c.restoreToCount(save); }
+        }
+        /** Picture as light grey, then multiplied by the chosen colour: alpha and shading stay. */
+        private void tinted(Canvas c,float w,float h) {
+            if (lift==null) {
+                ColorMatrix gray=new ColorMatrix();
+                gray.setSaturation(0);
+                ColorMatrix light=new ColorMatrix(new float[]{
+                        .6f,0,0,0,102, 0,.6f,0,0,102, 0,0,.6f,0,102, 0,0,0,1,0});
+                gray.postConcat(light);
+                lift=new Paint();
+                lift.setColorFilter(new ColorMatrixColorFilter(gray));
+                tone.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.MULTIPLY));
+                tintMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            }
+            int layer=c.saveLayer(0,0,w,h,null);
+            try {
+                c.drawColor(Color.WHITE);
+                int picture=c.saveLayer(0,0,w,h,lift);
+                art.draw(c,w,h,1,255);
+                c.restoreToCount(picture);
+                if (background==3) {
+                    paint.setXfermode(tone.getXfermode());
+                    try { gradient(c,w,h); }
+                    finally { paint.setXfermode(null); }
+                } else {
+                    tone.setColor(background==1 && copy!=null && copy.opacity>0 ? copy.color()
+                            : Theme.getColor(Theme.key_actionBarDefault) | 0xff000000);
+                    c.drawRect(0,0,w,h,tone);
+                }
+                // MULTIPLY may fill transparent pixels. Restore the original alpha mask.
+                int mask=c.saveLayer(0,0,w,h,tintMask);
+                try { art.draw(c,w,h,1,255); }
+                finally { c.restoreToCount(mask); }
+            } finally { c.restoreToCount(layer); }
+        }
+        /** One colour of this banner: average of its picture, or the middle of its gradient. */
+        private int color() {
+            if (average==0 && art!=null) average=art.average();
+            if (average!=0) return average;
+            return Color.rgb((Color.red(first)+Color.red(last))/2,
+                    (Color.green(first)+Color.green(last))/2,(Color.blue(first)+Color.blue(last))/2);
         }
         private void content(Canvas c,float w,float h) {
             if (art!=null) art.draw(c,w,h,crop,255);

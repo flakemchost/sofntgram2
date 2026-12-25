@@ -156,7 +156,7 @@ class ProfileActivity extends BaseFragment {
         NumberBook book;
         NumberSheet(BaseFragment f,long id){}
         boolean active(){return false;}
-        void options(Entry e){}
+        void value(Entry e){}
 """+body('NumberSheet.java','    public static CharSequence also','    private boolean active')+"""
     }
     static class Cell {
@@ -211,8 +211,8 @@ class ProfileActivity extends BaseFragment {
             spans.clear();
             adapter.bind(row);
             assert adapter.type(row)==11;
-            assert profile.detailCell.caption.equals("а также +7 777 123 45 67, +888 0000 00 00");
-            assert spans.equals(List.of("+7 777 123 45 67","+888 0000 00 00"));
+            assert profile.detailCell.caption.equals("а также +7\\u00a0777\\u00a0123\\u00a045\\u00a067, +888\\u00a00000\\u00a000\\u00a000");
+            assert spans.equals(List.of("+7\\u00a0777\\u00a0123\\u00a045\\u00a067","+888\\u00a00000\\u00a000\\u00a000"));
             hide=true;
             adapter.bind(row);
             assert profile.detailCell.caption.equals("Телефон");
@@ -223,8 +223,8 @@ class ProfileActivity extends BaseFragment {
         }
         spans.clear();
         CharSequence caption=NumberSheet.also(profile,1,"+888 0000 99 99","Телефон",null);
-        assert caption.toString().equals("Коллекционный номер\\nа также +7 777 123 45 67, +888 0000 00 00");
-        assert spans.equals(List.of("+7 777 123 45 67","+888 0000 00 00"));
+        assert caption.toString().equals("Коллекционный номер\\nа также +7\\u00a0777\\u00a0123\\u00a045\\u00a067, +888\\u00a00000\\u00a000\\u00a000");
+        assert spans.equals(List.of("+7\\u00a0777\\u00a0123\\u00a045\\u00a067","+888\\u00a00000\\u00a000\\u00a000"));
         assert NumberSheet.also(profile,2,"88800000000",null,null).toString().equals("Коллекционный номер");
         assert NumberSheet.also(profile,2,"+7 888 123 45 67","Телефон",null).equals("Телефон");
         assert NumberSheet.also(profile,0,"+888 0000 99 99",null,null)==null;

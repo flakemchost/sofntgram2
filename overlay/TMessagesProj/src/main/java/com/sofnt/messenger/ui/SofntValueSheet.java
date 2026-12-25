@@ -16,6 +16,7 @@ import android.widget.TextView;
 
 import com.sofnt.messenger.profile.SofntBalances;
 import com.sofnt.messenger.profile.SofntPhone;
+import com.sofnt.messenger.profile.localdata.NumberBook;
 import com.sofnt.messenger.profile.localdata.ProfileData;
 import com.sofnt.messenger.profile.localdata.ProfileDataStore;
 
@@ -48,6 +49,7 @@ public class SofntValueSheet extends BottomSheet {
     public static final int KIND_USERNAME = 1;
     public static final int KIND_STARS = 2; // FR-4, local only
     public static final int KIND_TON = 3;   // FR-5, local only
+    public static final int KIND_NUMBER = 4; // additional number from NumberBook
 
     private final BaseFragment fragment;
     private final int kind;
@@ -139,7 +141,10 @@ public class SofntValueSheet extends BottomSheet {
         TextView value = label(context, shownText, 24, text, true);
         root.addView(value, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 6, 21, 0));
 
-        if (original != null && !original.isEmpty() && !original.equals(shown)) {
+        if (kind == KIND_NUMBER) {
+            String type = LocaleController.getString(SofntPhone.digits(shown).startsWith("888") ? R.string.SofntStyleCollectible : R.string.SofntNumbersPlain);
+            root.addView(label(context, type, 14, gray, false), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 4, 21, 0));
+        } else if (original != null && !original.isEmpty() && !original.equals(shown)) {
             String originalText = (kind == KIND_USERNAME ? LocaleController.getString(R.string.SofntOriginalUsername) : LocaleController.getString(R.string.SofntOriginalValue))
                     + ": " + fmt(original);
             root.addView(label(context, originalText, 14, gray, false), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 21, 4, 21, 0));
@@ -256,6 +261,10 @@ public class SofntValueSheet extends BottomSheet {
                 }
                 ProfileDataStore.edit(ownId).setTonBalance(norm).apply();
             }
+        } else if (kind == KIND_NUMBER) {
+            if (!typed.isEmpty() && !replaceNumber(typed)) {
+                return; // stay in the sheet
+            }
         } else if (kind == KIND_PHONE) {
             String digits = SofntPhone.normalize(typed);
             if (digits == null) {
@@ -278,12 +287,40 @@ public class SofntValueSheet extends BottomSheet {
         dismiss();
     }
 
+    private boolean replaceNumber(String typed) {
+        String next = SofntPhone.normalize(typed);
+        int error = 0;
+        if (next == null) {
+            error = R.string.SofntPhoneInvalid;
+        } else if (!SofntPhone.digits(next).equals(SofntPhone.digits(shown))) {
+            // add first: if the new number is taken, the old one stays
+            if (NumberBook.get().change(ownId, NumberBook.Action.ADD, typed, 0)) {
+                NumberBook.get().change(ownId, NumberBook.Action.REMOVE, shown, 0);
+                numbersChanged();
+            } else {
+                error = R.string.SofntNumbersTaken;
+            }
+        }
+        if (error != 0) {
+            android.widget.Toast.makeText(getContext(), LocaleController.getString(error), android.widget.Toast.LENGTH_LONG).show();
+        }
+        return error == 0;
+    }
+
+    private void numbersChanged() {
+        org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
+                org.telegram.messenger.NotificationCenter.sofntProfileDataChanged, ownId, true);
+    }
+
     /** back to what Telegram shows */
     private void reset() {
         if (kind == KIND_STARS) {
             ProfileDataStore.edit(ownId).setStars(null).apply();
         } else if (kind == KIND_TON) {
             ProfileDataStore.edit(ownId).setTonBalance(null).apply();
+        } else if (kind == KIND_NUMBER) {
+            NumberBook.get().change(ownId, NumberBook.Action.REMOVE, shown, 0);
+            numbersChanged();
         } else if (kind == KIND_PHONE) {
             ProfileDataStore.edit(ownId).setPhone(null).apply();
         } else {

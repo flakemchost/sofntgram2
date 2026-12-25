@@ -839,6 +839,7 @@
     <string name="SofntNumbers">Additional numbers</string>
     <string name="SofntNumbersLocal">Virtual numbers on this device. No calls or SMS.</string>
     <string name="SofntNumbersPhone">Phone</string>
+    <string name="SofntNumbersPlain">Number</string>
     <string name="SofntNumbersMain">Primary</string>
     <string name="SofntNumbersOff">Disconnected</string>
     <string name="SofntNumbersEmpty">No numbers available</string>
@@ -899,9 +900,9 @@
     <string name="SofntStylePattern">Show NFT pattern</string>
     <string name="SofntStyleScrim">Shade behind text and icons</string>
     <string name="SofntStyleOutside">Frame outside the avatar</string>
-    <string name="SofntStyleBase">Frame background</string>
-    <string name="SofntStyleBaseList">Original|Banner|Theme|Custom colour or gradient</string>
-    <string name="SofntStyleCopyHint">Uses the theme background when no banner is set.</string>
+    <string name="SofntStyleBase">Frame color</string>
+    <string name="SofntStyleBaseList">Original|Banner color|Theme|Custom color or gradient</string>
+    <string name="SofntStyleCopyHint">Uses the theme color when no banner is set.</string>
     <string name="SofntStyleGap">Avatar gap</string>
     <string name="SofntStyleZoom">Image scale</string>
     <string name="SofntStyleClearImage">Keep only the background</string>

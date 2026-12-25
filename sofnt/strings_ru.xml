@@ -839,6 +839,7 @@
     <string name="SofntNumbers">Дополнительные номера</string>
     <string name="SofntNumbersLocal">Виртуальные номера на этом устройстве. Не предназначены для звонков и SMS.</string>
     <string name="SofntNumbersPhone">Телефон</string>
+    <string name="SofntNumbersPlain">Номер</string>
     <string name="SofntNumbersMain">Основной</string>
     <string name="SofntNumbersOff">Отключён</string>
     <string name="SofntNumbersEmpty">Нет доступных номеров</string>
@@ -899,9 +900,9 @@
     <string name="SofntStylePattern">Показывать узор NFT</string>
     <string name="SofntStyleScrim">Затемнить фон под текстом</string>
     <string name="SofntStyleOutside">Рамка за краем аватара</string>
-    <string name="SofntStyleBase">Фон рамки</string>
-    <string name="SofntStyleBaseList">Исходный|Баннер|Тема|Свой цвет или градиент</string>
-    <string name="SofntStyleCopyHint">Если баннер отключён, используется фон темы.</string>
+    <string name="SofntStyleBase">Цвет рамки</string>
+    <string name="SofntStyleBaseList">Исходный|Цвет баннера|Тема|Свой цвет или градиент</string>
+    <string name="SofntStyleCopyHint">Если баннер отключён, берётся цвет темы.</string>
     <string name="SofntStyleGap">Отступ от аватара</string>
     <string name="SofntStyleZoom">Масштаб картинки</string>
     <string name="SofntStyleClearImage">Оставить только фон</string>

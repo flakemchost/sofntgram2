@@ -62,7 +62,8 @@ public final class NumberSheet {
         for (String label : labels) {
             if (list.length() > 0) list.append(", ");
             int start = list.length();
-            list.append(label);
+            // non-breaking characters: a line may break between numbers, never inside one
+            list.append(label.replace(' ', '\u00a0').replace('-', '\u2011'));
             list.setSpan(new ClickableSpan() {
                 @Override public void updateDrawState(TextPaint paint) { paint.setUnderlineText(false); }
                 @Override public void onClick(View view) {
@@ -70,7 +71,7 @@ public final class NumberSheet {
                     NumberSheet sheet = new NumberSheet(f, id);
                     if (!sheet.active()) return;
                     Entry entry = sheet.book.search(label);
-                    if (entry != null && entry.owner == id) sheet.options(entry);
+                    if (entry != null && entry.owner == id) sheet.value(entry);
                 }
             }, start, list.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             list.setSpan(new ForegroundColorSpanThemable(Theme.key_chat_messageLinkIn, provider),
@@ -83,6 +84,11 @@ public final class NumberSheet {
         return actor>0 && context!=null && fragment.getParentActivity()==context &&
                 UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId()==actor &&
                 !SofntConfig.isStreamerMode();
+    }
+
+    /** The same sheet as for any other value changed in SoFntGram. */
+    private void value(Entry e) {
+        SofntValueSheet.show(fragment,SofntValueSheet.KIND_NUMBER,e.label,null,e.owner,e.owner==actor);
     }
 
     private LinearLayout column() {
