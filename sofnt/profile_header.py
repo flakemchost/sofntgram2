@@ -128,7 +128,7 @@ def header(src):
     src=src.replace('nameX = listView.getMeasuredWidth() / 2f - (params.leftMargin + nameTextView.getExactWidth() * nameScale',
         'nameX = listView.getMeasuredWidth() / 2f - (params.leftMargin + Math.min(nameTextView.getExactWidth(), params.width > 0 ? params.width : nameTextView.getExactWidth()) * nameScale')
     if 'calculateHeaderExtraDiff()' in src and 'sofntDecor.frameInset()' not in src:
-        src=re.sub(r'(\b(?:nameY|onlineY)\s*=\s*avatarBottom)(?=\s*\+)',
+        src=re.sub(r'(\b(?:nameY|onlineY|targetNameY|targetOnlineY)\s*=\s*avatarBottom)(?=\s*\+)',
             r'\1 + (sofntDecor == null ? 0 : sofntDecor.frameInset() * calculateHeaderExtraDiff())',src)
     # A tall header can exceed the usual square full-photo target.
     src=src.replace('/ (listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight())',
