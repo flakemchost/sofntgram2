@@ -899,12 +899,11 @@
     <string name="SofntStyleCropList">Top|Center|Fill</string>
     <string name="SofntStylePattern">Show NFT pattern</string>
     <string name="SofntStyleScrim">Shade behind text and icons</string>
-    <string name="SofntStyleOutside">Frame outside the avatar</string>
-    <string name="SofntStyleBase">Frame color</string>
+    <string name="SofntStyleOutside">Frame over the avatar and banner</string>
+    <string name="SofntStyleBase">Color</string>
     <string name="SofntStyleBaseList">Original|Banner color|Theme|Custom color or gradient</string>
     <string name="SofntStyleCopyHint">Uses the theme color when no banner is set.</string>
-    <string name="SofntStyleGap">Avatar gap</string>
-    <string name="SofntStyleZoom">Image scale</string>
+    <string name="SofntStyleZoom">Size</string>
     <string name="SofntStyleClearImage">Keep only the background</string>
     <string name="SofntStyleFetch">Fetch site icons</string>
     <string name="SofntStyleFetchHint">Icons are fetched by domain and cached for 7 days. Custom icons take priority.</string>

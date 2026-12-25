@@ -45,7 +45,7 @@ def test_drawer_variants():
 def test_strings():
     java=next((base.parent/'overlay').rglob('LookActivity.java')).read_text()
     names=set(re.findall(r'R.string.(SofntArt\w+)',java))
-    assert len(names)==15
+    assert len(names)==13
     for lang in ('ru','en'):
         text=(base/('strings_'+lang+'.xml')).read_text().splitlines()
         for name in names:

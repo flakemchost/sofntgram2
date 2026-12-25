@@ -229,17 +229,8 @@ public final class LookActivity extends SofntRowsActivity {
     }
     private void frameOptions() {
         boolean image=!style.optString("file").isEmpty();
-        toggle(R.string.SofntStyleOutside,"outside",false);
-        boolean outer=style.optBoolean("outside");
-        if (outer || !image || style.optBoolean("border",true)) {
-            slider(getString(R.string.SofntArtWidth),1,30,style.optInt("stroke",style.optInt("width",6))," dp",v->slide("stroke",v));
-        }
-        if (outer) slider(getString(R.string.SofntStyleGap),0,20,style.optInt("gap",2)," dp",v->slide("gap",v));
-        if (image) {
-            slider(getString(R.string.SofntStyleZoom),-40,100,style.optInt("zoom",0)," dp",v->slide("zoom",v));
-            if (!outer) check(getString(R.string.SofntArtOverlay),!style.optBoolean("border",true),
-                    value->{ put(style,"border",!value); persist(false); });
-        }
+        info(getString(R.string.SofntStyleOutside));
+        slider(getString(R.string.SofntStyleZoom),50,250,style.optInt("scale",image?130:110),"%",v->slide("scale",v));
         choice(R.string.SofntStyleBase,R.string.SofntStyleBaseList,"base",image?0:3);
         if (style.optInt("base",0)==1) info(getString(R.string.SofntStyleCopyHint));
     }

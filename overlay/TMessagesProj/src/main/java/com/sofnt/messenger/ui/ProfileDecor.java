@@ -54,9 +54,8 @@ public final class ProfileDecor {
     /** The height is queried during measurement, before the posted bind runs. */
     public int reserve(BaseFragment f, long user, long dialog) {
         if (SofntConfig.isStreamerMode()) return 0;
-        if (reserved >= 0) return reserved;
+        if (reserved >= 0) return reserved + giftGap(f,user,dialog);
         bannerStyle=null;
-        frameInset=0;
         long id = owner(f);
         if (id <= 0) return 0;
         if (user > 0 && user != id) {
@@ -64,14 +63,24 @@ public final class ProfileDecor {
         } else if (dialog == 0 || dialog == id) {
             ProfileData data = ProfileDataStore.getOwn(id);
             bannerStyle=read(data.bannerJson);
-            JSONObject rim=read(data.frameJson);
-            if (rim!=null && rim.optBoolean("outside") && rim.optInt("opacity",100)>0)
-                frameInset=dp(Math.max(0,Math.min(42,rim.optInt("stroke",rim.optInt("width",6))+rim.optInt("gap",2)-8)));
             int count = (LookActivity.read(data,false).isEmpty() ? 0 : 1)
                     + (LookActivity.read(data,true).isEmpty() ? 0 : 1);
-            reserved = LookStrip.space(count)+frameInset;
+            reserved = LookStrip.space(count);
         } else reserved = 0;
-        return reserved;
+        return reserved + giftGap(f,user,dialog);
+    }
+
+    /** Extra room when pinned gifts circle the avatar, so they do not cover the name. Read live: gifts load later. */
+    private int giftGap(BaseFragment f,long user,long dialog) {
+        frameInset=0;
+        long peer=user>0 ? user : dialog;
+        if (peer==0) peer=owner(f);
+        org.telegram.ui.Stars.StarsController.GiftsList list=org.telegram.ui.Stars.StarsController
+                .getInstance(f.getCurrentAccount()).getProfileGiftsList(peer);
+        if (list!=null) for (org.telegram.tgnet.tl.TL_stars.SavedStarGift gift:list.gifts) {
+            if (gift.pinned_to_top) { frameInset=dp(30); break; }
+        }
+        return frameInset;
     }
 
     /** Called inside TopView.onDraw, between its native fill and the gift pattern. */
@@ -163,9 +172,7 @@ public final class ProfileDecor {
         }
         boolean moving;
         int first, last, opacity=255;
-        boolean borderOnly=true;
         ProfileArt art;
-        final Path outline=new Path();
         final RectF box=new RectF();
         private Object receiver;
         private java.lang.reflect.Method radiusMethod;
@@ -194,14 +201,12 @@ public final class ProfileDecor {
         private JSONObject style;
         private final Paint composite=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint shade=new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint cut=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] pos=new int[2], origin=new int[2];
         private final Rect bounds=new Rect();
         private Layer copy;
         boolean preview;
-        private int mode,crop,background;
-        private int thickness,gap,zoom;
-        private boolean outside,showPattern,scrim;
+        private int mode,crop,background,size=100;
+        private boolean showPattern,scrim;
         private int lastHeight;
         private float lastCenter;
         private final android.view.ViewTreeObserver.OnPreDrawListener follow=this::locate;
@@ -220,10 +225,8 @@ public final class ProfileDecor {
             return layer;
         }
         private Layer rim;
-        private int average;
         private Paint lift;
         private final Paint tone=new Paint();
-        private final Paint tintMask=new Paint();
         private float paintedWidth,paintedHeight;
         static Layer create(View host, boolean ring, JSONObject style, boolean overlay) {
             if (style==null) return null;
@@ -244,12 +247,8 @@ public final class ProfileDecor {
             crop=o.optInt("crop",1);
             showPattern=o.optBoolean("pattern",false);
             scrim=o.optBoolean("scrim",true);
-            outside=o.optBoolean("outside",false);
-            borderOnly=outside || o.optBoolean("border",true);
             background=o.optInt("base",art==null ? 3 : 0);
-            thickness=dp(Math.max(1,Math.min(30,o.optInt("stroke",o.optInt("width",6)))));
-            gap=dp(Math.max(0,Math.min(20,o.optInt("gap",2))));
-            zoom=dp(Math.max(-40,Math.min(100,o.optInt("zoom",0))));
+            size=Math.max(50,Math.min(250,o.optInt("scale",art==null ? 110 : 130)));
             if (Build.VERSION.SDK_INT>=29) {
                 composite.setBlendMode(mode==2 ? BlendMode.OVERLAY : mode==3 ? BlendMode.MULTIPLY
                         : mode==4 ? BlendMode.SCREEN : BlendMode.SRC_OVER);
@@ -266,7 +265,6 @@ public final class ProfileDecor {
             this.host=host;
             this.surface=surface;
             this.ring=ring;
-            cut.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
             if (ring) findRadius();
             host.addOnLayoutChangeListener(this);
             if (overlay) surface.getOverlay().add(this);
@@ -297,7 +295,7 @@ public final class ProfileDecor {
             float side=Math.min(host.getWidth(),host.getHeight())*scale;
             if (side>dp(170) || side<dp(30) || Math.abs(host.getWidth()-host.getHeight())>dp(4)) alpha=0;
             factor=Math.max(0,Math.min(1,side/dp(96f)));
-            int extra=Math.round(ProfileGeometry.ringOuter(side,thickness*factor,gap*factor,outside)-side/2f);
+            int extra=Math.round(side*(size-100)/200f);
             int left=pos[0]-origin[0],top=pos[1]-origin[1];
             bounds.set(left-extra,top-extra,left+Math.round(side)+extra,top+Math.round(side)+extra);
             if (!getBounds().equals(bounds) || visible!=alpha) {
@@ -366,52 +364,39 @@ public final class ProfileDecor {
             if (animate && host.isShown()) host.postDelayed(tick,33);
         }
         private void ring(Canvas c,float w,float h) {
-            float side=Math.min(w,h);
-            float stroke=Math.min(side*.46f,thickness==0 ? side*.06f : thickness*factor);
-            float extra=outside ? stroke+gap*factor : 0;
-            float original=Math.min(host.getWidth(),host.getHeight());
-            if (original<=0) return;
-            float r=Math.min(side/2,radius(original)*Math.max(0,side-2*extra)/original+extra);
             int save=c.saveLayerAlpha(0,0,w,h,Math.round(opacity*visible));
             try {
-                boolean tint=art!=null && background!=0;
-                if (tint) {
-                    // the colour goes into the picture itself, see tinted()
-                } else if (background==1 && copy!=null && copy.opacity>0) {
-                    int layer=c.save();
-                    c.clipRect(0,0,w,h);
-                    copy.host.getLocationInWindow(pos);
-                    surface.getLocationInWindow(origin);
-                    c.translate(pos[0]-origin[0]-getBounds().left,pos[1]-origin[1]-getBounds().top);
-                    if (copy.paintedWidth>0 && copy.paintedHeight>0) {
-                        c.clipRect(0,0,copy.paintedWidth,copy.paintedHeight);
-                        copy.content(c,copy.paintedWidth,copy.paintedHeight);
-                    }
-                    c.restoreToCount(layer);
-                }
-                else if (background==2 || background==1) c.drawColor(Theme.getColor(Theme.key_actionBarDefault));
-                else if (background==3 || art==null) gradient(c,w,h);
                 if (art!=null) {
-                    int move=c.save();
-                    float pad=zoom*factor/2f;
-                    c.translate(-pad,-pad);
-                    if (tint) tinted(c,w+2*pad,h+2*pad);
-                    else art.draw(c,w+2*pad,h+2*pad,1,255);
-                    c.restoreToCount(move);
+                    if (background==0) art.draw(c,w,h,3,255);
+                    else tinted(c,w,h);
+                } else {
+                    // no picture: a plain ring of the chosen colour
+                    float stroke=Math.min(w,h)*.07f;
+                    box.set(stroke/2,stroke/2,w-stroke/2,h-stroke/2);
+                    float original=Math.max(1,Math.min(host.getWidth(),host.getHeight()));
+                    float r=radius(original)*box.width()/original;
+                    Path line=new Path();
+                    line.setFillType(Path.FillType.EVEN_ODD);
+                    line.addRoundRect(new RectF(0,0,w,h),r+stroke/2,r+stroke/2,Path.Direction.CW);
+                    line.addRoundRect(new RectF(stroke,stroke,w-stroke,h-stroke),Math.max(0,r-stroke/2),Math.max(0,r-stroke/2),Path.Direction.CW);
+                    c.clipPath(line);
+                    fill(c,w,h);
                 }
-                // Remove the exterior and central opening in a single antialiased pass.
-                outline.reset();
-                outline.setFillType(Path.FillType.EVEN_ODD);
-                outline.addRect(-1,-1,w+1,h+1,Path.Direction.CW);
-                box.set(.5f,.5f,w-.5f,h-.5f);
-                outline.addRoundRect(box,r,r,Path.Direction.CW);
-                if (borderOnly || art==null) {
-                    box.set(stroke,stroke,w-stroke,h-stroke);
-                    float inner=Math.max(0,r-stroke);
-                    outline.addRoundRect(box,inner,inner,Path.Direction.CW);
-                }
-                c.drawPath(outline,cut);
             } finally { c.restoreToCount(save); }
+        }
+        /** The chosen colour over the area: the banner itself (same position on screen), theme or gradient. */
+        private void fill(Canvas c,float w,float h) {
+            if (background==2 || background==1) c.drawColor(Theme.getColor(Theme.key_actionBarDefault));
+            else gradient(c,w,h);
+            if (background==1 && copy!=null && copy.opacity>0 && copy.paintedWidth>0 && copy.paintedHeight>0) {
+                int save=c.save();
+                copy.host.getLocationInWindow(pos);
+                surface.getLocationInWindow(origin);
+                c.translate(pos[0]-origin[0]-getBounds().left,pos[1]-origin[1]-getBounds().top);
+                c.clipRect(0,0,copy.paintedWidth,copy.paintedHeight);
+                copy.content(c,copy.paintedWidth,copy.paintedHeight);
+                c.restoreToCount(save);
+            }
         }
         /** Picture as light grey, then multiplied by the chosen colour: alpha and shading stay. */
         private void tinted(Canvas c,float w,float h) {
@@ -424,35 +409,16 @@ public final class ProfileDecor {
                 lift=new Paint();
                 lift.setColorFilter(new ColorMatrixColorFilter(gray));
                 tone.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.MULTIPLY));
-                tintMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
             }
             int layer=c.saveLayer(0,0,w,h,null);
             try {
-                c.drawColor(Color.WHITE);
                 int picture=c.saveLayer(0,0,w,h,lift);
                 art.draw(c,w,h,1,255);
                 c.restoreToCount(picture);
-                if (background==3) {
-                    paint.setXfermode(tone.getXfermode());
-                    try { gradient(c,w,h); }
-                    finally { paint.setXfermode(null); }
-                } else {
-                    tone.setColor(background==1 && copy!=null && copy.opacity>0 ? copy.color()
-                            : Theme.getColor(Theme.key_actionBarDefault) | 0xff000000);
-                    c.drawRect(0,0,w,h,tone);
-                }
-                // MULTIPLY may fill transparent pixels. Restore the original alpha mask.
-                int mask=c.saveLayer(0,0,w,h,tintMask);
-                try { art.draw(c,w,h,1,255); }
-                finally { c.restoreToCount(mask); }
+                int colour=c.saveLayer(0,0,w,h,tone);
+                fill(c,w,h);
+                c.restoreToCount(colour);
             } finally { c.restoreToCount(layer); }
-        }
-        /** One colour of this banner: average of its picture, or the middle of its gradient. */
-        private int color() {
-            if (average==0 && art!=null) average=art.average();
-            if (average!=0) return average;
-            return Color.rgb((Color.red(first)+Color.red(last))/2,
-                    (Color.green(first)+Color.green(last))/2,(Color.blue(first)+Color.blue(last))/2);
         }
         private void content(Canvas c,float w,float h) {
             if (art!=null) art.draw(c,w,h,crop,255);

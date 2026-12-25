@@ -51,30 +51,6 @@ final class ProfileArt implements View.OnAttachStateChangeListener, Drawable.Cal
         if (old!=null) old.delete();
     }
 
-    /** Alpha-weighted average colour of the file (first frame), 0 when it cannot be read as a bitmap. */
-    int average() {
-        if (source==null) return 0;
-        try {
-            BitmapFactory.Options o=new BitmapFactory.Options();
-            o.inJustDecodeBounds=true;
-            BitmapFactory.decodeFile(source.getPath(),o);
-            o.inJustDecodeBounds=false;
-            o.inSampleSize=Math.max(1,Math.max(o.outWidth,o.outHeight)/32);
-            Bitmap b=BitmapFactory.decodeFile(source.getPath(),o);
-            if (b==null) return 0;
-            long red=0,green=0,blue=0,total=0;
-            for (int y=0;y<b.getHeight();y++) for (int x=0;x<b.getWidth();x++) {
-                int p=b.getPixel(x,y), a=p>>>24;
-                red+=(long)((p>>16)&255)*a;
-                green+=(long)((p>>8)&255)*a;
-                blue+=(long)(p&255)*a;
-                total+=a;
-            }
-            b.recycle();
-            return total==0 ? 0 : Color.rgb((int)(red/total),(int)(green/total),(int)(blue/total));
-        } catch (Exception | OutOfMemoryError ignored) { return 0; }
-    }
-
     private final View host;
     private final File source;
     private final int target;
