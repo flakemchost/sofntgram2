@@ -13,30 +13,91 @@ def replace_once(text, pattern, replacement, purpose, flags=0):
     return changed
 
 
+# Keep offsets stable while ignoring delimiters inside strings and comments.
+_NON_CODE = re.compile(
+    r'//[^\n]*|/\*.*?\*/|"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|\x27(?:\\.|[^\x27\\])*\x27',
+    re.S,
+)
+
+
+def _code(source):
+    return _NON_CODE.sub(lambda match: ' ' * len(match[0]), source)
+
+
+def _scope_end(code, start):
+    depth = 0
+    for match in re.finditer(r'[{}]', code[start:]):
+        if match[0] == '{':
+            depth += 1
+        elif depth:
+            depth -= 1
+        else:
+            return start + match.start()
+    raise ValueError('ProfileActivity: unterminated phone binding block')
+
+
+def _arguments(code, opening):
+    """Top-level arguments of one Java call, with source offsets."""
+    start = opening + 1
+    result, stack = [], []
+    for token in re.finditer(r'[(){}\[\],]', code[start:]):
+        i = opening + 1 + token.start()
+        ch = token[0]
+        if ch in '([{':
+            stack.append(ch)
+        elif ch == ',' and not stack:
+            result.append((start, i))
+            start = i + 1
+        elif ch == ')' and not stack:
+            return result + [(start, i)]
+        elif ch != ',':
+            if not stack or '([{'.index(stack.pop()) != ')]}'.index(ch):
+                break
+    raise ValueError('ProfileActivity: malformed detail cell call')
+
+
+def _bind_caption(src, field):
+    code = _code(src)
+    declarations = list(re.finditer(r'\bDisplayResolver\s*\.\s*Value\s+' + field + r'\s*=\s*null\s*;',code))
+    if len(declarations) != 1:
+        raise ValueError(f'ProfileActivity: expected one declaration of {field}, got {len(declarations)}')
+    start = declarations[0].end()
+    end = _scope_end(code, start)
+    profile = field == 'shownPhone'
+    number = 'phoneNumber' if profile else 'shownNumber == null ? null : shownNumber.text'
+    visible = ('phoneNumber != null && TextUtils.isEmpty(vcardPhone)' if profile
+               else 'shownNumber != null && !shownNumber.isHidden()')
+    gate = ('user != null && '+visible+' && !StreamerMask.active() && '
+            '!(ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())')
+    prefix = CALL+'ProfileActivity.this, ('+gate+') ? user.id : 0L, '+number+', '
+    calls = list(re.finditer(r'\bdetailCell\s*\.\s*setTextAndValue\s*\(', code[start:end]))
+    if len(calls) == 1:
+        args = _arguments(code, start + calls[0].end() - 1)
+        if len(args) >= 2:
+            # Keep styled primary text, trailing flags, overloads and dividers.
+            left,right = args[1]
+            left += len(src[left:right])-len(src[left:right].lstrip())
+            return src[:left]+prefix+src[left:right]+', resourcesProvider)'+src[right:]
+
+    # A fork can use separate setters or several conditional calls. Keep all
+    # native calls; update only the value view when there are active aliases.
+    caption = 'sofntAlso'+field[0].upper()+field[1:]
+    indent = re.search(r'[ \t]*$',src[:end])[0]
+    line = indent+'    '
+    hook = (f'    final CharSequence {caption} = {prefix}null, resourcesProvider);\n'
+            f'{line}if ({caption} != null) detailCell.valueTextView.setText({caption});\n{indent}')
+    print(f'SoFntGram: {field} uses valueTextView caption binding ({len(calls)} setters)')
+    return src[:end]+hook+src[end:]
+
+
 def phone_rows(src):
     if CALL in src:
         if src.count(CALL) != 2:
             raise ValueError('ProfileActivity: incomplete phone rows')
         return src
 
-    # Leave every primary label, phone mask and divider in place. Only the
-    # second argument (the caption) changes, and only if there are siblings.
-    for field, primary, number, owner, visible in (
-            ('shownPhone','text','phoneNumber','user.id',
-             'user != null && phoneNumber != null && TextUtils.isEmpty(vcardPhone)'),
-            ('shownNumber','value','shownNumber.text','user.id',
-             'user != null && shownNumber != null && !shownNumber.isHidden()')):
-        marker = 'DisplayResolver.Value ' + field + ' = null;'
-        start = src.index(marker)
-        call = re.search(r'detailCell\.setTextAndValue\(\s*'+primary+r'\s*,\s*([^;]+),\s*(true|false)\s*\);',src[start:])
-        if not call or call.start()>3600:
-            raise ValueError("ProfileActivity: missing phone caption for "+field)
-        fallback = call.group(1)
-        gate = visible+' && !StreamerMask.active() && !(ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())'
-        caption = (CALL+'ProfileActivity.this, ('+gate+') ? '+owner+' : 0L, '+
-                   ('shownNumber == null ? null : ' if field=='shownNumber' else '')+
-                   number+', '+fallback+', resourcesProvider)')
-        src = src[:start+call.start(1)]+caption+src[start+call.end(1):]
+    for field in ('shownPhone','shownNumber'):
+        src = _bind_caption(src,field)
 
     # Use the exact same multi-line TextDetailCell variant as usernames.
     pattern = r'(\belse if\s*\((?=[^{};]*position\s*==\s*phoneRow)(?=[^{};]*position\s*==\s*numberRow)[^{};]*\)\s*\{\s*)(return\s+VIEW_TYPE_TEXT_DETAIL\s*;)'

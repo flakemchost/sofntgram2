@@ -56,11 +56,38 @@ def body(file,start,end):
     a=src.index(start)
     return src[a:src.index(end,a)]
 
+def test_variants():
+    original="detailCell.setTextAndValue(text, fallback(true, 1), false);"
+    styled="""// detailCell.setTextAndValue(text, fake, false); }
+                if (position>0) { String tag="}"; }
+                detailCell . setTextAndValue (
+                  format(text, ",", ')'), fallback(true, call(1, 2)),
+                  position == phoneRow && enabled(), flag
+                );"""
+    for first in [styled,'/*'+('x'*4000)+'*/'+styled]:
+        output=profile_header.phone_rows(fixture.replace(original,first))
+        assert output.count(profile_header.CALL)==2
+        assert 'fallback(true, call(1, 2)), resourcesProvider)' in output
+        assert 'position == phoneRow && enabled(), flag' in output
+        assert 'fake, false); }' in output
+        assert profile_header.phone_rows(output)==output
+    for first in ['detailCell.setValue(format(text));', 'if (a) '+original+' else '+original]:
+        output=profile_header.phone_rows(fixture.replace(original,first))
+        i=output.index('final CharSequence sofntAlsoShownPhone')
+        assert output.index(first)<i<output.index('} else if (position == numberRow)')
+        assert output.count(profile_header.CALL)==2
+        assert profile_header.phone_rows(output)==output
+
+
 def test_header():
     with TemporaryDirectory() as tmp:
         profile=Path(tmp)/'ui/ProfileActivity.java'
         profile.parent.mkdir()
-        profile.write_text(fixture)
+        # Version 50 failed on a decorated primary value, computed divider or overload.
+        profile.write_text(fixture.replace("detailCell.setTextAndValue(text, fallback(true, 1), false);",
+            'detailCell.setTextAndValue(text.trim(), fallback(true, (1 + 2)), position == 1, 0);').replace(
+            'detailCell.setTextAndValue(value, fallback(false, 2), true);',
+            'detailCell.setValue(fallback(false, 2));'))
         profile_header.install(tmp)
         first=profile.read_text()
         profile_header.install(tmp)
@@ -131,6 +158,10 @@ class ProfileActivity extends BaseFragment {
     }
     static class Cell {
         String caption;
+        class ValueView { void setText(CharSequence next){caption=next.toString();} }
+        ValueView valueTextView=new ValueView();
+        void setValue(CharSequence next){valueTextView.setText(next);}
+        void setTextAndValue(String text,CharSequence value,boolean divider,int flags){caption=value.toString();}
         void setTextAndValue(String text,CharSequence value,boolean divider){caption=value.toString();}
     }
     Cell detailCell=new Cell();
@@ -212,5 +243,6 @@ class BaseFragment {int getCurrentAccount(){return 0;}}
         subprocess.run(['java','-ea',str(java)],check=True)
 
 if __name__=='__main__':
+    test_variants()
     test_header()
     print('Profile header geometry, phone captions, spans and privacy checks passed')

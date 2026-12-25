@@ -27,6 +27,21 @@ def test_integration():
         assert profile.read_text().count('sofntDecor.statusAnchor =')==1
         assert drawer.read_text().count('LookStrip.watchDrawer(this, avatarImageView)')==1
 
+def test_drawer_variants():
+    with TemporaryDirectory() as tmp:
+        root=Path(tmp)/'java/org/telegram'
+        (root/'ui').mkdir(parents=True)
+        (root/'ui/ProfileActivity.java').write_text('class ProfileActivity {}')
+        other=root/'ui/DrawerHeader.java'
+        other.write_text('class DrawerHeader extends RecyclerView.ViewHolder {}')
+        drawer=Path(tmp)/'kotlin/com/exteragram/DrawerLayout.kt'
+        drawer.parent.mkdir(parents=True)
+        drawer.write_text('class DrawerHeaderView(ctx: Context): FrameLayout(ctx) { val avatarView = BackupImageView(ctx) }')
+        for _ in range(2):
+            look_hooks.install(root)
+        assert drawer.read_text().count('LookStrip.watchDrawer(this, avatarView)')==1
+        assert 'sofntDrawerBind' not in other.read_text()
+
 def test_strings():
     java=next((base.parent/'overlay').rglob('LookActivity.java')).read_text()
     names=set(re.findall(r'R.string.(SofntArt\w+)',java))
@@ -39,5 +54,6 @@ def test_strings():
 
 if __name__=='__main__':
     test_integration()
+    test_drawer_variants()
     test_strings()
     print('Look menu translations and repeatable header and drawer hooks OK')
