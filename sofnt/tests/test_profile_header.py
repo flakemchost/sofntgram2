@@ -141,12 +141,15 @@ class ProfileActivity extends BaseFragment {
         }
     }
     static final List<String> spans=new ArrayList<>();
-    static class R {static class string {static int UsernameAlso;}}
-    static String getString(int key){return "а также %1$s";}
+    static class R {static class string {static int UsernameAlso=1,SofntStyleCollectible=2;}}
+    static String getString(int key){return key==2 ? "Коллекционный номер" : "а также %1$s";}
+    static class SofntPhone {
+"""+body("../profile/SofntPhone.java","    public static String digits","    /** What is saved")+"""
+    }
     static class Entry {long owner;}
     static class NumberBook {
         static NumberBook get(){return new NumberBook();}
-        List<String> additional(long id,String shown){return List.of("+7 777 123 45 67","+888 0000 00 00");}
+        List<String> additional(long id,String shown){return id==2 ? List.of() : List.of("+7 777 123 45 67","+888 0000 00 00");}
         Entry search(String s){return null;}
     }
     static class NumberSheet {
@@ -173,7 +176,7 @@ class ProfileActivity extends BaseFragment {
         void restoreToCount(int i){assert i==saves; saves--;}
     }
     static class Layer {
-        int height;
+        int height,opacity;
         Layer host=this;
         int getHeight(){return 900;}
         void render(Canvas c,int w,int h){assert c.height==h && w==360; height=h;}
@@ -181,9 +184,17 @@ class ProfileActivity extends BaseFragment {
     static class Strip {
         float edge;
         void setBottom(float y){edge=y;}
-"""+body("LookStrip.java","    static int space","    private static View artwork")+"""
+"""+body("LookStrip.java","    static int space","    static View artwork")+"""
+    }
+    static class Layout {
+        void align(Layer layer){}
+        void plate(Canvas c,int w,float edge,boolean b){}
     }
     class Decor {
+        Layout layout;
+        int requested,natural;
+        int bannerPadding(int h,int a){return 0;}
+        boolean hidePattern(){return true;}
         Strip strip=new Strip();
         Layer banner=new Layer();
         int lanes;
@@ -210,6 +221,16 @@ class ProfileActivity extends BaseFragment {
             assert profile.detailCell.caption.equals("Телефон");
             stream=false;
         }
+        spans.clear();
+        CharSequence caption=NumberSheet.also(profile,1,"+888 0000 99 99","Телефон",null);
+        assert caption.toString().equals("Коллекционный номер\\nа также +7 777 123 45 67, +888 0000 00 00");
+        assert spans.equals(List.of("+7 777 123 45 67","+888 0000 00 00"));
+        assert NumberSheet.also(profile,2,"88800000000",null,null).toString().equals("Коллекционный номер");
+        assert NumberSheet.also(profile,2,"+7 888 123 45 67","Телефон",null).equals("Телефон");
+        assert NumberSheet.also(profile,0,"+888 0000 99 99",null,null)==null;
+        stream=true;
+        assert NumberSheet.also(profile,1,"+888 0000 99 99","hidden",null).equals("hidden");
+        stream=false;
         assert adapter.type(3)==10;
         profile.vcardPhone="12345";
         adapter.bind(1);
@@ -239,7 +260,7 @@ class ProfileActivity extends BaseFragment {
 class BaseFragment {int getCurrentAccount(){return 0;}}
 """
         java=Path(tmp)/'ProfileActivity.java'
-        java.write_text(code)
+        java.write_text(code+(ui/'ProfileGeometry.java').read_text().split(';',1)[1])
         subprocess.run(['java','-ea',str(java)],check=True)
 
 if __name__=='__main__':

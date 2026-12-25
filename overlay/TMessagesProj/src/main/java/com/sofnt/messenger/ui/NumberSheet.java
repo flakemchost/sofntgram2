@@ -1,10 +1,8 @@
 package com.sofnt.messenger.ui;
 
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.View;
 import android.text.SpannableStringBuilder;
@@ -46,9 +44,11 @@ public final class NumberSheet {
     public static CharSequence also(BaseFragment f, long id, String shown, CharSequence fallback,
                                     Theme.ResourcesProvider provider) {
         if (id <= 0 || shown == null || SofntConfig.isStreamerMode()) return fallback;
+        boolean collectible = SofntPhone.digits(shown).startsWith("888");
+        if (collectible) fallback = getString(R.string.SofntStyleCollectible);
         List<String> labels = NumberBook.get().additional(id, shown);
         if (labels.isEmpty()) return fallback;
-        SpannableStringBuilder result = new SpannableStringBuilder(getString(R.string.UsernameAlso));
+        SpannableStringBuilder result = new SpannableStringBuilder((collectible ? fallback + "\n" : "") + getString(R.string.UsernameAlso));
         String key = "%1$s";
         int offset = result.toString().indexOf(key);
         if (offset < 0) {
@@ -92,38 +92,35 @@ public final class NumberSheet {
         return box;
     }
     private void button(LinearLayout box,int label,Runnable action) {
-        Button b=new Button(context);
-        b.setAllCaps(false);
-        b.setText(getString(label));
+        TextView b=ProfileSheet.action(context,getString(label),label==R.string.SofntNumbersAdd);
         b.setOnClickListener(v -> action.run());
-        box.addView(b,-1,-2);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.topMargin=dp(10);
+        box.addView(b,lp);
     }
     private void show() {
         if (!active()) return;
-        ScrollView scroll=new ScrollView(context);
         LinearLayout box=column();
-        scroll.addView(box);
-        AlertDialog dialog=new AlertDialog.Builder(context).setTitle(getString(R.string.SofntNumbers))
-                .setView(scroll).setNegativeButton(getString(R.string.Cancel),null).create();
+        box.setPadding(0,0,0,0);
+        ProfileSheet dialog=new ProfileSheet.Builder(context).setTitle(getString(R.string.SofntNumbers))
+                .setView(box).setNegativeButton(getString(R.string.Cancel),null).create();
         TextView note=new TextView(context);
+        note.setTextColor(ProfileSheet.muted());
         note.setText(getString(R.string.SofntNumbersLocal));
         box.addView(note);
         List<Entry> entries=book.list(actor,target);
         for (Entry entry:entries) {
             LinearLayout card=column();
-            GradientDrawable bg=new GradientDrawable();
-            bg.setCornerRadius(dp(14));
-            bg.setColor(entry.main ? 0xff20597c : 0xff222e3e);
-            card.setBackground(bg);
+            card.setBackground(ProfileSheet.surface(entry.main ? ProfileSheet.accent() : ProfileSheet.ink(),entry.main));
             TextView title=new TextView(context);
-            title.setTextColor(0xffffffff);
+            title.setTextColor(ProfileSheet.ink());
             title.setTextSize(21);
             title.setTextDirection(View.TEXT_DIRECTION_LTR);
             title.setText(SofntPhone.display(entry.label));
             card.addView(title,-1,-2);
             TextView subtitle=new TextView(context);
-            subtitle.setTextColor(0xffbdd7ed);
-            subtitle.setText(getString(R.string.SofntNumbersPhone)+(entry.main ? " • "+getString(R.string.SofntNumbersMain) :
+            subtitle.setTextColor(ProfileSheet.muted());
+            subtitle.setText(getString(SofntPhone.digits(entry.label).startsWith("888") ? R.string.SofntStyleCollectible : R.string.SofntNumbersPhone)+(entry.main ? " • "+getString(R.string.SofntNumbersMain) :
                     !entry.bound ? " • "+getString(R.string.SofntNumbersOff) : ""));
             card.addView(subtitle);
             card.setFocusable(true);
@@ -134,6 +131,7 @@ public final class NumberSheet {
         }
         if (entries.isEmpty()) {
             TextView empty=new TextView(context);
+            empty.setTextColor(ProfileSheet.muted());
             empty.setText(getString(R.string.SofntNumbersEmpty));
             box.addView(empty);
         }
@@ -147,11 +145,11 @@ public final class NumberSheet {
         EditText field=new EditText(context);
         field.setHint("+2000 0");
         field.setSingleLine(true);
-        AlertDialog dialog=new AlertDialog.Builder(context)
+        ProfileSheet dialog=new ProfileSheet.Builder(context)
                 .setTitle(getString(search ? R.string.SofntNumbersSearch : R.string.SofntNumbersAdd))
                 .setView(field).setNegativeButton(getString(R.string.Cancel),null)
                 .setPositiveButton(getString(search ? R.string.SofntNumbersSearch : R.string.Save),null).create();
-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+        dialog.primaryAction().setOnClickListener(v -> {
             if (!active()) { dialog.dismiss(); return; }
             String raw=field.getText().toString();
             if (SofntPhone.normalize(raw)==null) {
@@ -168,7 +166,7 @@ public final class NumberSheet {
             Entry result=book.search(raw);
             if (result==null) { field.setError(getString(R.string.SofntNumbersMissing)); return; }
             dialog.dismiss();
-            fragment.showDialog(new AlertDialog.Builder(context).setTitle(result.label)
+            fragment.showDialog(new ProfileSheet.Builder(context).setTitle(result.label)
                     .setMessage(getString(R.string.SofntNumbersOwner)+" "+result.owner)
                     .setPositiveButton(getString(R.string.SofntNumbersOpen),(x,i) -> {
                         if (!active()) return;
@@ -179,7 +177,7 @@ public final class NumberSheet {
                             open(fragment,result.owner);
                         else fragment.presentFragment(new ProfileActivity(args));
                     }).setNegativeButton(getString(R.string.Cancel),null).create());
-        }));
+        });
         fragment.showDialog(dialog);
     }
 
@@ -202,7 +200,7 @@ public final class NumberSheet {
             labels.add(getString(R.string.SofntNumbersRemove));
             actions.add(() -> confirm(e,0));
         }
-        fragment.showDialog(new AlertDialog.Builder(context).setTitle(e.label)
+        fragment.showDialog(new ProfileSheet.Builder(context).setTitle(e.label)
                 .setItems(labels.toArray(new String[0]),(d,i) -> { if (active()) actions.get(i).run(); }).create());
     }
 
@@ -213,14 +211,14 @@ public final class NumberSheet {
             if (id>0 && id!=actor) ids.add(String.valueOf(id));
         }
         if (ids.isEmpty()) { toast(R.string.SofntNumbersNoAccounts); return; }
-        fragment.showDialog(new AlertDialog.Builder(context).setTitle(getString(R.string.SofntNumbersGive))
+        fragment.showDialog(new ProfileSheet.Builder(context).setTitle(getString(R.string.SofntNumbersGive))
                 .setItems(ids.toArray(new String[0]),(d,i) -> confirm(e,Long.parseLong(ids.get(i)))).create());
     }
 
     private void confirm(Entry e,long to) {
         if (!active()) return;
         String action=getString(to==0 ? R.string.SofntNumbersRemove : R.string.SofntNumbersGive);
-        fragment.showDialog(new AlertDialog.Builder(context).setTitle(action)
+        fragment.showDialog(new ProfileSheet.Builder(context).setTitle(action)
                 .setMessage(e.label+(to==0 ? "?" : " → "+to+"?"))
                 .setNegativeButton(getString(R.string.Cancel),null)
                 .setPositiveButton(action,(d,i) -> change(e,to==0 ? Action.REMOVE : Action.TRANSFER,to)).create());

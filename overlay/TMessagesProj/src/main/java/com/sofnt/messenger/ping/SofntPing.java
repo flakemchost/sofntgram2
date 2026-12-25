@@ -128,6 +128,28 @@ public final class SofntPing {
         }
     }
 
+    private static java.lang.ref.WeakReference<BaseFragment> hiddenBy;
+    private static final int[] titleXY=new int[2],pingXY=new int[2];
+
+    public static void avoidProfileTitle(BaseFragment fragment, View title) {
+        if (view==null || editor!=null) return;
+        boolean overlap=false;
+        if (title!=null && title.getWindowToken()==view.getWindowToken()) {
+            title.getLocationInWindow(titleXY);
+            view.getLocationInWindow(pingXY);
+            overlap=pingXY[0]<titleXY[0]+title.getWidth() && pingXY[0]+view.getWidth()>titleXY[0]
+                    && pingXY[1]<titleXY[1]+title.getHeight()+AndroidUtilities.dp(20)
+                    && pingXY[1]+view.getHeight()>titleXY[1];
+        }
+        if (overlap) {
+            if (hiddenBy==null || hiddenBy.get()!=fragment) hiddenBy=new java.lang.ref.WeakReference<>(fragment);
+            view.setVisibility(View.INVISIBLE);
+        } else if (hiddenBy!=null && hiddenBy.get()==fragment) {
+            hiddenBy=null;
+            view.setVisibility(View.VISIBLE);
+        }
+    }
+
     private static BaseFragment currentFragment() {
         try {
             return LaunchActivity.getLastFragmentIncludeMainTabs();
@@ -146,7 +168,12 @@ public final class SofntPing {
         if (decor.getWidth() <= 0 || decor.getHeight() <= 0) {
             return;
         }
-        final String key = SofntPingPositions.key(currentFragment());
+        final BaseFragment screen=currentFragment();
+        if (editor==null && hiddenBy!=null && hiddenBy.get()!=screen) {
+            hiddenBy=null;
+            view.setVisibility(View.VISIBLE);
+        }
+        final String key = SofntPingPositions.key(screen);
         if (dirty || placedFraction == null || !key.equals(placedKey)) {
             if (placedKey != null && !key.equals(placedKey)) {
                 animateNext = true; // another window: the indicator travels to its place there

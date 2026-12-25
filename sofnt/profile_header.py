@@ -120,8 +120,21 @@ def phone_rows(src):
 
 
 def header(src):
+    src=re.sub(r'(\bnameTextView(?:\[\w+\])?\.set(?:ScrollNonFitText|EllipsizeByGradient)\()\s*true\s*\)',r'\1false)',src)
+    # Include the native right drawables in the measured line, and keep some
+    # air between a long name and the gift hint or toolbar controls.
+    src=src.replace('int maxOnlineWidth = startWidth != 0 ? startWidth : viewWidth - AndroidUtilities.dp(18) * 2;',
+        'int maxOnlineWidth = startWidth != 0 ? startWidth : Math.max(AndroidUtilities.dp(48), viewWidth - AndroidUtilities.dp(26) * 2);')
+    src=src.replace('nameX = listView.getMeasuredWidth() / 2f - (params.leftMargin + nameTextView.getExactWidth() * nameScale',
+        'nameX = listView.getMeasuredWidth() / 2f - (params.leftMargin + Math.min(nameTextView.getExactWidth(), params.width > 0 ? params.width : nameTextView.getExactWidth()) * nameScale')
+    if 'calculateHeaderExtraDiff()' in src and 'sofntDecor.frameInset()' not in src:
+        src=re.sub(r'(\b(?:nameY|onlineY)\s*=\s*avatarBottom)(?=\s*\+)',
+            r'\1 + (sofntDecor == null ? 0 : sofntDecor.frameInset() * calculateHeaderExtraDiff())',src)
+    # A tall header can exceed the usual square full-photo target.
+    src=src.replace('/ (listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight())',
+                    '/ Math.max(1, listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight())')
     if 'sofntDecor.drawBanner(' in src:
-        return src
+        return _enhance_header(src)
     # TopView can be as tall as the screen. Its own paint already knows where
     # the coloured area ends, including while switching to shared media.
     anchor='if ((sofntPattern != null || hasEmoji) && !capturing) {'
@@ -140,12 +153,27 @@ def header(src):
     # Include the strip in the normal scroll and snap geometry. Action cells
     # keep their original height and stay pinned to the header's lower edge.
     method='getHeaderOnlyExtraHeight' if 'getHeaderOnlyExtraHeight()' in src else 'getHeaderExtraHeight'
-    return replace_once(src, r'(private\s+int\s+'+method+r'\s*\(\s*\)\s*\{)',
+    src=replace_once(src, r'(private\s+int\s+'+method+r'\s*\(\s*\)\s*\{)',
         lambda m:m[1]+'''
         return sofntBaseHeaderHeight() + (sofntDecor == null ? 0 : sofntDecor.reserve(this, userId, getDialogId()));
     }
 
     private int sofntBaseHeaderHeight() {''','header height')
+
+
+    return _enhance_header(src)
+
+
+def _enhance_header(src):
+    anchor='                if ((sofntPattern != null || hasEmoji) && !capturing) {'
+    if 'sofntDecor.hidePattern()' not in src and anchor in src:
+        i=src.index(anchor)
+        j=_scope_end(_code(src),i+len(anchor))
+        # Leave the original condition intact for repeat runs of profile_gifts.
+        src=src[:i]+'                if (!ProfileActivity.this.sofntDecor.hidePattern()) {\n'+src[i:j+1]+'\n                }'+src[j+1:]
+    actions='getActionsExtraHeight()' if re.search(r'\bint\s+getActionsExtraHeight\(\s*\)',src) else '0'
+    base='sofntBaseHeaderHeight() + (sofntDecor == null ? 0 : sofntDecor.reserve(this, userId, getDialogId()));'
+    return src.replace('return '+base,'int height = '+base+'\n        return height + (sofntDecor == null ? 0 : sofntDecor.bannerPadding(height, '+actions+'));')
 
 
 def install(root):

@@ -2,7 +2,6 @@ package com.sofnt.messenger.ui;
 
 import android.app.Activity;
 import android.app.ActivityManager;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -206,11 +205,11 @@ public class SofntAppearanceActivity extends BaseFragment {
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(rename ? 32 : 7)});
         input.setText(rename ? customName : hex(start ? bar.first : bar.second));
         input.selectAll();
-        AlertDialog dialog = new AlertDialog.Builder(getParentActivity())
+        ProfileSheet dialog = new ProfileSheet.Builder(getParentActivity())
                 .setTitle(rename ? getString(R.string.SofntLookName) : "#RRGGBB")
-                .setView(input).setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, null).show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                .setView(input).setNegativeButton(getString(R.string.Cancel), null)
+                .setPositiveButton(getString(R.string.OK), null).show();
+        dialog.primaryAction().setOnClickListener(v -> {
             String value = input.getText().toString().trim();
             if (rename) {
                 if (value.isEmpty()) { input.setError(getString(R.string.SofntLookName)); return; }
@@ -232,7 +231,7 @@ public class SofntAppearanceActivity extends BaseFragment {
     }
 
     private void chooseName() {
-        new AlertDialog.Builder(getParentActivity()).setTitle(getString(R.string.SofntLookApp))
+        new ProfileSheet.Builder(getParentActivity()).setTitle(getString(R.string.SofntLookApp))
                 .setSingleChoiceItems(IconCatalog.NAMES, name, (dialog, index) -> {
                     name = index;
                     drawApp();

@@ -12,6 +12,7 @@ import com.sofnt.messenger.profile.localdata.ProfileDataStore;
 import org.json.JSONObject;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 /** The profile strip follows the translated subtitle while collapsing the header. */
@@ -22,23 +23,31 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
     private View strip;
     private final int[] base=new int[2],pos=new int[2];
     private long account=-1;
-    private String last="";
     private boolean listening;
 
-    static GradientDrawable glass(int color) {
+    static int onTint(int color) {
+        int brightness=Color.red(color)*299+Color.green(color)*587+Color.blue(color)*114;
+        return brightness>146000 ? Color.BLACK : Color.WHITE;
+    }
+    static GradientDrawable glass(int color) { return bubble(color,3,false); }
+    static GradientDrawable bubble(int color,int mode,boolean small) {
         int rgb=color&0xffffff;
-        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{
-                Color.argb(168,128+Color.red(rgb)/2,128+Color.green(rgb)/2,128+Color.blue(rgb)/2),
-                rgb|0x99000000,rgb|0xbb000000});
-        g.setCornerRadius(dp(30));
-        g.setStroke(1,0x80ffffff);
+        GradientDrawable g=new GradientDrawable();
+        if (mode==3) {
+            int light=Color.rgb(74+Color.red(rgb)*7/10,74+Color.green(rgb)*7/10,74+Color.blue(rgb)*7/10);
+            g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+            g.setColors(new int[]{ProfileSheet.alpha(light,198),rgb|0xaa000000,rgb|0xdd000000});
+        } else g.setColor(ProfileSheet.alpha(rgb,mode==4 ? 65 : 232));
+        g.setCornerRadius(dp(mode==2 ? 3 : mode==1 ? (small?6:10) : 30));
+        int line=mode==4 ? rgb : Theme.getColor(Theme.key_dialogTextBlack);
+        g.setStroke(dp(mode==4 ? 1.5f : .5f),ProfileSheet.alpha(line,mode==4 ? 230 : 92));
         return g;
     }
     static TextView chip(Context context,String text,int color) {
         TextView v=new TextView(context);
         v.setText(text);
         v.setTextSize(13);
-        v.setTextColor(Color.WHITE);
+        v.setTextColor(onTint(color));
         v.setShadowLayer(2,0,1,0x88000000);
         v.setGravity(Gravity.CENTER);
         v.setSingleLine();
@@ -59,7 +68,7 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
         return Math.min(1f,Math.max(0f,(available-height)/dp(7f)));
     }
 
-    private static View artwork(Context c,String file) {
+    static View artwork(Context c,String file) {
         return new View(c) {
             final ProfileArt art=new ProfileArt(this,file,dp(72),this::invalidate);
             @Override protected void onDraw(Canvas canvas) {
@@ -69,48 +78,33 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
         };
     }
 
-    private static View badge(Context c, ProfileExtras item, String file, int color, boolean drawer) {
+    private static View badge(Context c, ProfileExtras item, String file, int color, boolean drawer,int mode) {
         LinearLayout pill=new LinearLayout(c);
         pill.setGravity(Gravity.CENTER_VERTICAL);
-        int inset=dp(drawer ? 6 : 9);
+        int inset=dp(drawer ? 6 : 11);
         pill.setPadding(inset,0,inset,0);
-        GradientDrawable background=glass(color);
-        background.setCornerRadius(dp(11));
+        GradientDrawable background=bubble(color,mode,drawer);
         pill.setBackground(background);
         if (!file.isEmpty()) {
-            LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(dp(20),dp(20));
+            LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(dp(drawer ? 14 : 20),dp(drawer ? 14 : 20));
             icon.setMarginEnd(dp(5));
             pill.addView(artwork(c,file),icon);
         }
         TextView text=chip(c,item.label,color);
         text.setBackground(null);
         text.setPadding(0,0,0,0);
-        text.setTextSize(drawer ? 12 : 14);
-        text.setMaxWidth(dp(drawer ? 108 : 240));
+        text.setTextSize(drawer ? 10 : 14);
+        if (mode==4) text.setTextColor(Color.WHITE);
+        text.setMaxWidth(dp(drawer ? 78 : 240));
         text.setEllipsize(android.text.TextUtils.TruncateAt.END);
         pill.addView(text,-2,-1);
         return pill;
     }
 
-    private static View social(Context c,ProfileExtras item,String file,int color) {
+    private static View social(Context c,ProfileExtras item,String file,int color,int mode,boolean fetch) {
         FrameLayout box=new FrameLayout(c);
-        View icon;
-        if (file.isEmpty()) {
-            ImageView image=new ImageView(c);
-            String host=java.net.URI.create(item.url).getHost().toLowerCase(java.util.Locale.ROOT);
-            int resource=android.R.drawable.ic_menu_share;
-            if (host.equals("t.me") || host.endsWith(".t.me")) resource=android.R.drawable.ic_menu_send;
-            else if (host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtu.be"))
-                resource=android.R.drawable.ic_media_play;
-            else if (host.equals("instagram.com") || host.endsWith(".instagram.com"))
-                resource=android.R.drawable.ic_menu_camera;
-            image.setImageResource(resource);
-            image.setColorFilter(Color.WHITE);
-            icon=image;
-        } else icon=artwork(c,file);
-        GradientDrawable fill=glass(color);
-        fill.setCornerRadius(dp(9));
-        box.setBackground(fill);
+        View icon=file.isEmpty() ? SiteIcon.view(c,item.url,color,fetch) : artwork(c,file);
+        box.setBackground(bubble(color,mode,false));
         box.addView(icon,new FrameLayout.LayoutParams(dp(21),dp(21),Gravity.CENTER));
         return box;
     }
@@ -121,26 +115,23 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
         stack.setOrientation(LinearLayout.VERTICAL);
         stack.setGravity(Gravity.CENTER);
         ProfileData data=ProfileDataStore.getOwn(id);
+        JSONObject prefs=LookActivity.menu(data);
         for (boolean link:new boolean[]{false,true}) {
             if (link && drawer) break;
             LinearLayout row=new LinearLayout(c);
             row.setGravity(Gravity.CENTER);
-            if (link) {
-                GradientDrawable tray=glass(0x263243);
-                tray.setCornerRadius(dp(13));
-                row.setBackground(tray);
-                row.setPadding(dp(3),0,dp(3),0);
-            }
+            int mode=prefs.optInt(link ? "socialStyle" : "badgeStyle",3);
             for (JSONObject o:LookActivity.read(data,link)) {
                 if (drawer && !o.optBoolean("drawer",true)) continue;
                 ProfileExtras item=ProfileExtras.parse(o.optString("line"),link).get(0);
                 String file=o.optString("file");
-                int color=o.optInt("color",0x386aac);
-                View v=link ? social(c,item,file,color) : badge(c,item,file,color,drawer);
+                int color=o.optInt("color",ProfileSheet.accent());
+                View v=link ? social(c,item,file,color,mode,prefs.optBoolean("fetch",true)) : badge(c,item,file,color,drawer,mode);
                 v.setContentDescription(item.label);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
-                        link?dp(32):-2,dp(drawer?26:(link?28:30)));
-                lp.setMargins(dp(3),0,dp(3),0);
+                        link?dp(36):-2,dp(drawer?20:32));
+                int gap=dp(drawer ? 3 : 5);
+                lp.setMargins(gap,0,gap,0);
                 row.addView(v,lp);
                 if (f!=null && !(f instanceof LookActivity))
                     v.setOnClickListener(x -> SofntProfileExtras.tap(f,item));
@@ -148,8 +139,8 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
             if (row.getChildCount()==0) continue;
             HorizontalScrollView scroll=new HorizontalScrollView(c);
             scroll.setHorizontalScrollBarEnabled(false);
-            scroll.addView(row,new FrameLayout.LayoutParams(-2,dp(drawer?28:34),Gravity.CENTER_VERTICAL));
-            stack.addView(scroll,new LinearLayout.LayoutParams(-2,dp(drawer?30:38)));
+            scroll.addView(row,new FrameLayout.LayoutParams(-2,dp(drawer?22:36),Gravity.CENTER_VERTICAL));
+            stack.addView(scroll,new LinearLayout.LayoutParams(-2,dp(drawer?24:38)));
         }
         return stack;
     }
@@ -176,7 +167,9 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
             LinearLayout tags=ChatTags.chips(f,ChatTags.read(f,id),null);
             for (int i=0;i<tags.getChildCount();i++) {
                 View chip=tags.getChildAt(i);
-                chip.setLayoutParams(new LinearLayout.LayoutParams(-2,dp(22)));
+                LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)chip.getLayoutParams();
+                lp.height=dp(28);
+                chip.setLayoutParams(lp);
                 chip.setOnClickListener(v -> ChatTags.edit(f,id));
             }
             tags.setGravity(Gravity.CENTER);
@@ -191,8 +184,8 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
         root.addView(bar,params);
         return holder;
     }
-    public static void watchDrawer(View root,View avatar) {
-        if (root instanceof ViewGroup) new LookStrip((ViewGroup)root,avatar,null,true);
+    public static LookStrip watchDrawer(View root,View avatar) {
+        return root instanceof ViewGroup ? new LookStrip((ViewGroup)root,avatar,null,true) : null;
     }
     @Override public void onViewAttachedToWindow(View v) {
         if (!listening) {
@@ -204,8 +197,9 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
         if (listening && root.getViewTreeObserver().isAlive())
             root.getViewTreeObserver().removeOnPreDrawListener(this);
         listening=false;
-        if (drawer && strip!=null) {
-            root.getOverlay().remove(strip);
+        if (drawer) {
+            if (strip!=null) root.getOverlay().remove(strip);
+            clearBackdrop();
             strip=null;
             account=-1;
         }
@@ -215,12 +209,35 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
         root.removeOnAttachStateChangeListener(this);
         if (strip!=null) root.removeView(strip);
     }
+    private ProfileDecor.Layer backdropLayer;
+    private ProfileData previous;
+    private int accent;
+    private void clearBackdrop() {
+        if (backdropLayer!=null) backdropLayer.remove();
+        backdropLayer=null;
+    }
+    public void drawBackdrop(Canvas canvas) {
+        if (canvas==null || backdropLayer==null || SofntConfig.isStreamerMode()) return;
+        int save=canvas.save();
+        try {
+            canvas.clipRect(0,0,root.getWidth(),root.getHeight());
+            backdropLayer.render(canvas,root.getWidth(),root.getHeight());
+        } finally { canvas.restoreToCount(save); }
+    }
     private void drawDrawer() {
         long id=SofntConfig.isStreamerMode()?0:UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
-        String json=id>0 ? ProfileDataStore.getOwn(id).badgesJson : "";
-        if (account!=id || !last.equals(json)) {
+        ProfileData data=id>0 ? ProfileDataStore.getOwn(id) : null;
+        if (account!=id || previous!=data || accent!=ProfileSheet.accent()) {
             account=id;
-            last=json;
+            accent=ProfileSheet.accent();
+            previous=data;
+            String json=data==null ? "" : data.badgesJson;
+            clearBackdrop();
+            JSONObject style=data==null ? null : ProfileDecor.read(data.bannerJson);
+            if (style!=null && style.optBoolean("drawer",true)) {
+                backdropLayer=ProfileDecor.Layer.create(root,false,style,false);
+            }
+            root.invalidate();
             if (strip!=null) root.getOverlay().remove(strip);
             strip=id==0 || json.isEmpty() || "[]".equals(json) ? null : icons(null,root.getContext(),id,true);
             if (strip!=null) root.getOverlay().add(strip);
@@ -231,12 +248,12 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
             avatar.getLocationInWindow(pos);
             root.getLocationInWindow(base);
             left=pos[0]-base[0]+avatar.getWidth()+dp(6);
-            top=pos[1]-base[1]+avatar.getHeight()-dp(30);
+            top=pos[1]-base[1]+avatar.getHeight()-dp(24);
         }
         int w=Math.max(0,root.getWidth()-left-dp(48));
         strip.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(dp(30),View.MeasureSpec.EXACTLY));
-        strip.layout(left,top,left+strip.getMeasuredWidth(),top+dp(30));
+                View.MeasureSpec.makeMeasureSpec(dp(24),View.MeasureSpec.EXACTLY));
+        strip.layout(left,top,left+strip.getMeasuredWidth(),top+dp(24));
     }
     @Override public boolean onPreDraw() {
         if (drawer) { drawDrawer(); return true; }
@@ -247,7 +264,7 @@ public final class LookStrip implements ViewTreeObserver.OnPreDrawListener,View.
         float subtitleEnd=pos[1]-base[1]+anchor.getHeight()*anchor.getScaleY();
         float y=subtitleEnd+(anchor==avatar ? dp(66) : dp(3));
         float available=bottom-y;
-        float alpha=fit(available,strip.getHeight());
+        float alpha=fit(available,strip.getHeight())*Math.min(1f,Math.max(0f,(y-dp(105))/dp(36)));
         boolean visible=alpha>0 && !SofntConfig.isStreamerMode() && avatar.isShown() &&
                 avatar.getWidth()*avatar.getScaleX()>dp(52) && y>dp(80) && y<root.getHeight();
         strip.setAlpha(alpha);

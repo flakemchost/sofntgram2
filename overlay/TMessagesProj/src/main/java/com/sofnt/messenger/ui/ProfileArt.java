@@ -84,6 +84,13 @@ final class ProfileArt implements View.OnAttachStateChangeListener, Drawable.Cal
                 AndroidUtilities.runOnUIThread(() -> {
                     if (generation!=request || decoded==null) return;
                     image=decoded;
+                    image.setFilterBitmap(true);
+                    if (image instanceof BitmapDrawable) {
+                        BitmapDrawable bitmap=(BitmapDrawable)image;
+                        bitmap.setAntiAlias(true);
+                        if (Build.VERSION.SDK_INT<26 || bitmap.getBitmap().getConfig()!=Bitmap.Config.HARDWARE)
+                            bitmap.setMipMap(true);
+                    }
                     image.setCallback(this);
                     if (decoded instanceof Animatable) ((Animatable)decoded).start();
                     redraw.run();
@@ -104,6 +111,8 @@ final class ProfileArt implements View.OnAttachStateChangeListener, Drawable.Cal
         BitmapFactory.decodeFile(f.getPath(),o);
         o.inJustDecodeBounds=false;
         o.inSampleSize=1;
+        o.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        o.inPremultiplied=true;
         while (Math.max(o.outWidth,o.outHeight)/o.inSampleSize>limit) o.inSampleSize*=2;
         Bitmap b=BitmapFactory.decodeFile(f.getPath(),o);
         return b==null ? null : new BitmapDrawable(ApplicationLoader.applicationContext.getResources(),b);
@@ -120,21 +129,35 @@ final class ProfileArt implements View.OnAttachStateChangeListener, Drawable.Cal
         onViewDetachedFromWindow(host);
     }
     boolean draw(Canvas c,float w,float h,boolean crop,int opacity) {
-        dest.set(0,0,w,h);
+        return draw(c,w,h,crop ? 1 : 3,opacity);
+    }
+    // 0 top crop, 1 centered crop, 2 fill, 3 fit for icons
+    boolean draw(Canvas c,float w,float h,int mode,int opacity) {
+        if (w<=0 || h<=0 || opacity<=0) return false;
         if (tgs!=null) {
-            int save=c.saveLayerAlpha(dest,opacity);
-            boolean ok=tgs.draw(c,dest);
-            c.restoreToCount(save);
-            return ok;
+            int save=c.saveLayerAlpha(0,0,w,h,opacity);
+            try {
+                float size=mode==3 ? Math.min(w,h) : Math.max(w,h);
+                if (mode==2) c.scale(w/size,h/size);
+                float left=mode==2 ? 0 : (w-size)/2f;
+                float top=mode==0 || mode==2 ? 0 : (h-size)/2f;
+                dest.set(left,top,left+size,top+size);
+                return tgs.draw(c,dest);
+            } finally { c.restoreToCount(save); }
         }
         if (image==null) return false;
         int iw=Math.max(1,image.getIntrinsicWidth()), ih=Math.max(1,image.getIntrinsicHeight());
-        float scale=crop ? Math.max(w/iw,h/ih) : Math.min(w/iw,h/ih);
-        int x=Math.round((w-iw*scale)/2), y=Math.round((h-ih*scale)/2);
-        image.setBounds(x,y,Math.round(w)-x,Math.round(h)-y);
-        image.setAlpha(opacity);
-        image.draw(c);
-        return true;
+        float scale=ProfileGeometry.scale(w,h,iw,ih,mode!=3);
+        float dw=mode==2 ? w : iw*scale, dh=mode==2 ? h : ih*scale;
+        int save=c.save();
+        try {
+            c.translate((w-dw)/2f,mode==0 ? 0 : (h-dh)/2f);
+            c.scale(dw/iw,dh/ih);
+            image.setBounds(0,0,iw,ih);
+            image.setAlpha(opacity);
+            image.draw(c);
+            return true;
+        } finally { c.restoreToCount(save); }
     }
     @Override public void invalidateDrawable(Drawable d) { redraw.run(); }
     @Override public void scheduleDrawable(Drawable d,Runnable task,long time) {

@@ -1,6 +1,5 @@
 package com.sofnt.messenger.ui;
 
-import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.Editable;
@@ -43,24 +42,43 @@ public final class ChatTags {
     private static SharedPreferences colors(long actor) {
         return ApplicationLoader.applicationContext.getSharedPreferences("sofnt_tag_colors_"+actor,0);
     }
+    static SharedPreferences images(long actor) {
+        return ApplicationLoader.applicationContext.getSharedPreferences("sofnt_tag_images_"+actor,0);
+    }
     static LinearLayout chips(BaseFragment f,String tags,Map<String,Integer> draft) {
         LinearLayout bar=new LinearLayout(f.getParentActivity());
         long actor=owner(f);
         for (String tag:tags.split(", ")) {
             if (tag.isEmpty()) continue;
-            int tint=draft!=null && draft.containsKey(tag) ? draft.get(tag) : colors(actor).getInt(tag,0x386aac);
-            TextView chip=LookStrip.chip(f.getParentActivity(),tag,tint);
+            int tint=draft!=null && draft.containsKey(tag) ? draft.get(tag) : colors(actor).getInt(tag,ProfileSheet.accent());
+            LinearLayout chip=new LinearLayout(f.getParentActivity());
+            chip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            chip.setPadding(dp(10),0,dp(10),0);
+            chip.setBackground(LookStrip.glass(tint));
+            String key=images(actor).getString(tag,"");
+            if (!key.isEmpty()) {
+                LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(dp(18),dp(18));
+                icon.setMarginEnd(dp(6));
+                chip.addView(LookStrip.artwork(f.getParentActivity(),key),icon);
+            }
+            TextView label=LookStrip.chip(f.getParentActivity(),tag,tint);
+            label.setBackground(null);
+            label.setPadding(0,0,0,0);
+            label.setMaxWidth(dp(218));
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chip.addView(label,-2,-1);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(32));
-            lp.setMargins(dp(3),dp(4),dp(3),dp(4));
+            lp.setMargins(dp(5),dp(4),dp(5),dp(4));
             bar.addView(chip,lp);
             if (draft!=null) chip.setOnClickListener(v->{
                 SofntColorPickerView picker=new SofntColorPickerView(f.getParentActivity());
                 picker.setColor(draft.containsKey(tag)?draft.get(tag):tint);
-                new AlertDialog.Builder(f.getParentActivity()).setTitle(tag).setView(picker)
+                new ProfileSheet.Builder(f.getParentActivity()).setTitle(tag).setView(picker)
                     .setNegativeButton(getString(R.string.Cancel),null)
                     .setPositiveButton(getString(R.string.Save),(d,i)->{
                         draft.put(tag,picker.getColor());
                         chip.setBackground(LookStrip.glass(picker.getColor()));
+                        label.setTextColor(LookStrip.onTint(picker.getColor()));
                     }).show();
             });
         }
@@ -86,10 +104,7 @@ public final class ChatTags {
             }
         });
         field.setText(read(f,dialog));
-        f.showDialog(new AlertDialog.Builder(f.getParentActivity()).setTitle(getString(R.string.SofntTagsTitle))
-            .setMessage(getString(R.string.SofntTagsHint)).setView(box)
-            .setNegativeButton(getString(R.string.Cancel),null)
-            .setPositiveButton(getString(R.string.Save),(d,i) -> {
+        android.content.DialogInterface.OnClickListener save=(d,i) -> {
                 if (actor!=owner(f) || SofntConfig.isStreamerMode()) return;
                 String result=clean(field.getText().toString());
                 SharedPreferences.Editor editor=colors(actor).edit();
@@ -97,8 +112,15 @@ public final class ChatTags {
                 editor.apply();
                 store(actor).edit().putString(String.valueOf(dialog),result.isEmpty() ? null : result).apply();
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.sofntProfileDataChanged,actor,true);
-                browse(f);
-            }).create());
+                if (i==android.content.DialogInterface.BUTTON_NEUTRAL && !result.isEmpty())
+                    f.presentFragment(new TagArtActivity(actor,dialog));
+        };
+        ProfileSheet sheet=new ProfileSheet.Builder(f.getParentActivity()).setTitle(getString(R.string.SofntTagsTitle))
+            .setMessage(getString(R.string.SofntTagsHint)).setView(box)
+            .setNegativeButton(getString(R.string.Cancel),null)
+            .setNeutralButton(getString(R.string.SofntStyleTagArt),save)
+            .setPositiveButton(getString(R.string.Save),save).create();
+        f.showDialog(sheet);
     }
 
     public static void browse(BaseFragment f) {
@@ -112,7 +134,10 @@ public final class ChatTags {
         search.setSingleLine();
         root.addView(search);
         ListView list=new ListView(f.getParentActivity());
-        root.addView(list,-1,org.telegram.messenger.AndroidUtilities.dp(360));
+        list.setDivider(new android.graphics.drawable.ColorDrawable(ProfileSheet.alpha(ProfileSheet.ink(),36)));
+        list.setDividerHeight(1);
+        list.setOnTouchListener((v,event)->{ v.getParent().requestDisallowInterceptTouchEvent(true); return false; });
+        root.addView(list,-1,Math.min(dp(360),AndroidUtilities.displaySize.y/2));
         LinkedHashMap<Long,String> all=new LinkedHashMap<>();
         for (String key:store(actor).getAll().keySet()) all.put(Long.parseLong(key),"");
         for (TLRPC.Dialog d:mc.getAllDialogs()) {
@@ -138,6 +163,7 @@ public final class ChatTags {
                 block.setPadding(dp(18),dp(10),dp(18),dp(10));
                 TextView name=new TextView(parent.getContext());
                 name.setTextSize(16);
+                name.setTextColor(ProfileSheet.ink());
                 name.setText(getItem(pos).split("\n",2)[0]);
                 block.addView(name);
                 String tags=read(f,ids.get(pos));
@@ -164,21 +190,36 @@ public final class ChatTags {
             public void onTextChanged(CharSequence s,int a,int b,int c) {}
         });
         filter.run();
-        AlertDialog dlg=new AlertDialog.Builder(f.getParentActivity()).setTitle(getString(R.string.SofntTagsTitle))
+        ProfileSheet dlg=new ProfileSheet.Builder(f.getParentActivity()).setTitle(getString(R.string.SofntTagsTitle))
+                .setMessage(getString(R.string.SofntStyleContactHint))
                 .setView(root).setNegativeButton(getString(R.string.Cancel),null).create();
         list.setOnItemClickListener((p,v,pos,row) -> {
             if (actor!=owner(f) || SofntConfig.isStreamerMode()) return;
             long id=ids.get(pos);
             dlg.dismiss();
-            f.showDialog(new AlertDialog.Builder(f.getParentActivity()).setTitle(all.get(id))
-                    .setItems(new String[]{getString(R.string.SofntTagsEdit),getString(R.string.SofntTagsOpen)},(d,i) -> {
-                        if (actor!=owner(f) || SofntConfig.isStreamerMode()) return;
-                        if (i==0) { edit(f,id); return; }
-                        Bundle args=new Bundle();
-                        args.putLong(id>0 ? "user_id" : "chat_id",Math.abs(id));
-                        f.presentFragment(new ChatActivity(args));
-                    }).create());
+            actions(f,id,all.get(id).split("\n",2)[0],true);
         });
         f.showDialog(dlg);
+    }
+
+    static void actions(BaseFragment f,long id,String name,boolean open) {
+        if (f.getParentActivity()==null || SofntConfig.isStreamerMode()) return;
+        long actor=owner(f);
+        TLRPC.User user=id>0 ? MessagesController.getInstance(f.getCurrentAccount()).getUser(id) : null;
+        ArrayList<String> entries=new ArrayList<>();
+        entries.add(getString(R.string.SofntTagsEdit));
+        if (user!=null && user.contact && !user.bot && id!=actor) entries.add(getString(R.string.SofntLogTitle));
+        int chatIndex=entries.size();
+        if (open) entries.add(getString(R.string.SofntTagsOpen));
+        f.showDialog(new ProfileSheet.Builder(f.getParentActivity())
+                .setTitle(user==null ? name : UserObject.getUserName(user))
+                .setItems(entries.toArray(new String[0]),(d,i) -> {
+                    if (actor!=owner(f) || SofntConfig.isStreamerMode()) return;
+                    if (i==0) { edit(f,id); return; }
+                    if (i!=chatIndex) { ContactLog.show(f,id); return; }
+                    Bundle args=new Bundle();
+                    args.putLong(id>0 ? "user_id" : "chat_id",Math.abs(id));
+                    f.presentFragment(new ChatActivity(args));
+                }).create());
     }
 }

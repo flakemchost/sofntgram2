@@ -1,6 +1,5 @@
 package com.sofnt.messenger.ui;
 
-import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import com.sofnt.messenger.SofntConfig;
 import org.telegram.messenger.*;
@@ -84,7 +83,7 @@ public final class ContactLog implements NotificationCenter.NotificationCenterDe
             text.append("\n\n").append(format.format(new Date(Long.parseLong(line.substring(2))*1000L)))
                 .append("   ").append(getString(line.startsWith("1:") ? R.string.SofntLogOnline : R.string.SofntLogOffline));
         }
-        f.showDialog(new AlertDialog.Builder(f.getParentActivity()).setTitle(getString(R.string.SofntLogTitle))
+        f.showDialog(new ProfileSheet.Builder(f.getParentActivity()).setTitle(getString(R.string.SofntLogTitle))
             .setMessage(text).setNegativeButton(getString(R.string.Cancel),null)
             .setPositiveButton(getString(enabled ? R.string.SofntLogClear : R.string.SofntLogEnable),(d,i) -> {
                 if (owner!=UserConfig.getInstance(account).getClientUserId() || SofntConfig.isStreamerMode()) return;
