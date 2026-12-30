@@ -89,6 +89,7 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
     private int autoHideRecentsRow;
     private int autoHideAlwaysRow;
     private int autoHideInfoRow;
+    private int burstRow, styleRow, burstInfoRow;
     private int pingRow;
     private int pingSettingsRow;
     private int pingInfoRow;
@@ -139,6 +140,15 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
         }
     }
 
+    private static String[] reactionStyles() {
+        return new String[] {
+            LocaleController.getString(R.string.SofntBurstRandom),
+            LocaleController.getString(R.string.SofntBurstPop),
+            LocaleController.getString(R.string.SofntBurstFountain),
+            LocaleController.getString(R.string.SofntBurstSpiral)
+        };
+    }
+
     private void updateRows() {
         rowCount = 0;
         profileHeaderRow = numbersRow = tagsRow = phoneRow = usernamesRow = starsRow = tonRow = giftsRow = giftsSectionRow = -1;
@@ -147,7 +157,13 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
         backupHeaderRow = backupExportRow = backupImportRow = backupInfoRow = aboutHeaderRow = versionRow = aboutInfoRow = -1;
         filterRow = filterInfoRow = -1;
         themeCreateHeaderRow = themeCreateRow = themeCreateInfoRow = themeFilesHeaderRow = themeImportRow = themeExportRow = themeInfoRow = themeLayersRow = themeAutoRow = -1;
+        burstRow = styleRow = burstInfoRow = -1;
         switch (section) {
+            case "chats_reactions":
+                burstRow = rowCount++;
+                styleRow = rowCount++;
+                burstInfoRow = rowCount++;
+                break;
             case "profile_mydata":
                 phoneRow = rowCount++;
                 numbersRow = rowCount++;
@@ -246,6 +262,19 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((view, position) -> {
+            if (position == burstRow) {
+                boolean on = !SofntConfig.getBoolean(SofntKeys.REACTION_BURST);
+                SofntConfig.put(SofntKeys.REACTION_BURST, on);
+                if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(on);
+                return;
+            }
+            if (position == styleRow) {
+                AlertDialog.Builder picker = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
+                picker.setTitle(LocaleController.getString(R.string.SofntBurstStyle));
+                picker.setItems(reactionStyles(), (dialog, which) -> SofntConfig.put(SofntKeys.REACTION_STYLE, which));
+                showDialog(picker.create());
+                return;
+            }
             if (position == numbersRow || position == tagsRow) {
                 if (position == tagsRow) ChatTags.browse(this);
                 else NumberSheet.open(this, 0);
@@ -575,18 +604,18 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == numbersRow || position == tagsRow || position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == pingRow || position == pingSettingsRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow || position == backupExportRow || position == backupImportRow || position == filterRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow || position == themeAutoRow;
+            return position == burstRow || position == styleRow || position == numbersRow || position == tagsRow || position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == streamerRow || position == pingRow || position == pingSettingsRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideAppRow || position == hidePinRow || position == hideIconRow || position == backupExportRow || position == backupImportRow || position == filterRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow || position == themeAutoRow;
         }
 
         @Override
         public int getItemViewType(int position) {
             if (position == profileHeaderRow || position == aboutHeaderRow || position == hideHeaderRow || position == autoHideHeaderRow || position == backupHeaderRow || position == themeCreateHeaderRow || position == themeFilesHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == streamerRow || position == pingRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideIconRow || position == filterRow || position == themeAutoRow) {
+            } else if (position == burstRow || position == streamerRow || position == pingRow || position == autoHideRecentsRow || position == autoHideAlwaysRow || position == hideRow || position == hideIconRow || position == filterRow || position == themeAutoRow) {
                 return TYPE_CHECK;
-            } else if (position == numbersRow || position == tagsRow || position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == pingSettingsRow || position == versionRow || position == hideAppRow || position == hidePinRow || position == backupExportRow || position == backupImportRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow) {
+            } else if (position == styleRow || position == numbersRow || position == tagsRow || position == phoneRow || position == usernamesRow || position == starsRow || position == tonRow || position == giftsRow || position == giftsSectionRow || position == pingSettingsRow || position == versionRow || position == hideAppRow || position == hidePinRow || position == backupExportRow || position == backupImportRow || position == themeCreateRow || position == themeImportRow || position == themeExportRow || position == themeLayersRow) {
                 return TYPE_VALUE;
-            } else if (position == streamerInfoRow || position == autoHideInfoRow || position == pingInfoRow || position == aboutInfoRow || position == hideInfoRow || position == backupInfoRow || position == filterInfoRow || position == themeCreateInfoRow || position == themeInfoRow) {
+            } else if (position == burstInfoRow || position == streamerInfoRow || position == autoHideInfoRow || position == pingInfoRow || position == aboutInfoRow || position == hideInfoRow || position == backupInfoRow || position == filterInfoRow || position == themeCreateInfoRow || position == themeInfoRow) {
                 return TYPE_INFO;
             }
             return TYPE_SHADOW;
@@ -641,7 +670,9 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 }
                 case TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
-                    if (position == pingRow) {
+                    if (position == burstRow) {
+                        cell.setTextAndCheck(LocaleController.getString(R.string.SofntBurstTitle), SofntConfig.getBoolean(SofntKeys.REACTION_BURST), true);
+                    } else if (position == pingRow) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntPing), SofntConfig.getBoolean(SofntKeys.PING_INDICATOR), false);
                     } else if (position == autoHideRecentsRow) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.SofntAutoHideRecents), SofntConfig.getBoolean(SofntKeys.AUTOHIDE_RECENTS), false);
@@ -662,7 +693,12 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                 }
                 case TYPE_VALUE: {
                     TextCell cell = (TextCell) holder.itemView;
-                    if (position == numbersRow || position == tagsRow) {
+                    if (position == styleRow) {
+                        String[] names = reactionStyles();
+                        int style = SofntConfig.getInt(SofntKeys.REACTION_STYLE);
+                        cell.setTextAndValue(LocaleController.getString(R.string.SofntBurstStyle),
+                                names[style >= 0 && style < names.length ? style : 0], false);
+                    } else if (position == numbersRow || position == tagsRow) {
                         cell.setTextAndValue(LocaleController.getString(position == numbersRow ? R.string.SofntNumbers : R.string.SofntTagsTitle), "", true);
                     } else if (position == phoneRow) {
                         ProfileData data = ProfileDataStore.getOwn(ownId());
@@ -730,6 +766,8 @@ public class SofntSectionActivity extends BaseFragment implements NotificationCe
                             ? LocaleController.getString(R.string.SofntStreamerModeInfo)
                             : position == autoHideInfoRow
                             ? LocaleController.getString(R.string.SofntAutoHideInfo)
+                            : position == burstInfoRow
+                            ? LocaleController.getString(R.string.SofntBurstInfo)
                             : position == pingInfoRow
                             ? LocaleController.getString(R.string.SofntPingInfo)
                             : position == filterInfoRow

@@ -911,3 +911,10 @@
     <string name="SofntStyleTagShared">A tag shares its image and colour across chats on this account.</string>
     <string name="SofntStyleExact">Enter an exact value</string>
     <string name="SofntStyleContactHint">Choose a chat or hold the status on a profile. Contacts also have a status history option.</string>
+    <string name="SofntBurstTitle">Super reactions</string>
+    <string name="SofntBurstStyle">Effect</string>
+    <string name="SofntBurstRandom">Random</string>
+    <string name="SofntBurstPop">Burst</string>
+    <string name="SofntBurstFountain">Fountain</string>
+    <string name="SofntBurstSpiral">Spiral</string>
+    <string name="SofntBurstInfo">Emoji fly out from message reactions. Only you see the effect. Power saving settings apply.</string>

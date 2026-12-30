@@ -86,6 +86,8 @@ public final class SofntKeys {
     public static final String OFFLINE_TRANSCRIBE = reg("offline_transcribe", false);   // FR-40
     public static final String REMINDERS_JSON = reg("reminders_json", "[]");            // FR-41
     public static final String MULTISELECT_ACTIONS_JSON = reg("multiselect_actions_json", ""); // FR-42
+    public static final String REACTION_BURST = reg("reaction_burst", true);
+    public static final String REACTION_STYLE = reg("reaction_style", 0);
     public static final String REACTION_EFFECTS_JSON = reg("reaction_effects_json", ""); // FR-43
 
     // ---- Sound and media (FR-46..48)

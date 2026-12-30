@@ -50,7 +50,7 @@ public final class SofntMenuTree {
                 sub("chats.organize", null),
                 sub("chats.messages", null),
                 sub("chats.translate", null),
-                sub("chats.reactions", null),
+                sub("chats.reactions", "chats_reactions"),
                 sub("chats.archive", null),
                 sub("chats.coder", null),
                 sub("chats.smart", null)));

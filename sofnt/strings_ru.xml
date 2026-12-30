@@ -911,3 +911,10 @@
     <string name="SofntStyleTagShared">Картинка и цвет тега общие для всех чатов этого аккаунта.</string>
     <string name="SofntStyleExact">Ввести точное значение</string>
     <string name="SofntStyleContactHint">Выберите чат или удерживайте статус в профиле. У контактов здесь также доступна история статусов.</string>
+    <string name="SofntBurstTitle">Суперреакции</string>
+    <string name="SofntBurstStyle">Эффект</string>
+    <string name="SofntBurstRandom">Случайный</string>
+    <string name="SofntBurstPop">Вспышка</string>
+    <string name="SofntBurstFountain">Фонтан</string>
+    <string name="SofntBurstSpiral">Спираль</string>
+    <string name="SofntBurstInfo">Эмодзи разлетаются вокруг реакции на сообщение. Эффект виден только тебе и учитывает настройки энергосбережения.</string>

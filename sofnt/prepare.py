@@ -56,7 +56,7 @@ for folder, snippet in (("values", "strings_en.xml"), ("values-ru", "strings_ru.
     else:
         # A local tree already prepared before FR-29/30 still needs the new resources.
         for line in read(os.path.join(here, snippet)).splitlines():
-            match = re.match(r'\s*<string name="(SofntStyle\w+|SofntLook\w+|SofntExtra\w+|SofntFrame|SofntBanner|SofntDecor\w+|SofntArt\w+|SofntNumbers\w*|SofntTags\w+|SofntLog\w+|sofnt_menu_design_statusbar_desc)">', line)
+            match = re.match(r'\s*<string name="(SofntStyle\w+|SofntLook\w+|SofntExtra\w+|SofntFrame|SofntBanner|SofntDecor\w+|SofntArt\w+|SofntNumbers\w*|SofntTags\w+|SofntBurst\w+|SofntLog\w+|sofnt_menu_design_statusbar_desc)">', line)
             if not match:
                 continue
             key = match.group(1)
@@ -841,5 +841,36 @@ for service, process in (("SofntWasmService", "sofntwasm"), ("SofntSvgService", 
         android:process=":{process}" />
 
     ''' + sep + tail)
+
+# FR-43: the short overlay is shared by taps, incoming reactions and the
+# landing phase of a long reaction. Use the current cell, never a recycled one.
+rx = J + "ui/Components/Reactions/ReactionsEffectOverlay.java"
+anchor = "        windowView = new FrameLayout(context) {"
+patch(rx, anchor, anchor + """
+            private final com.sofnt.messenger.ui.ReactionBurst sofntBurst =
+                    animationType == SHORT_ANIMATION && !isStories && chatActivity != null
+                    && !visibleReaction.isStar && !visibleReaction.isEffect
+                    && LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_CHAT)
+                    && LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_REACTIONS)
+                    && LiteMode.isEnabled(LiteMode.FLAG_PARTICLES)
+                    ? com.sofnt.messenger.ui.ReactionBurst.create() : null;
+""", "FR43")
+anchor = "                View drawingCell;"
+patch(rx, anchor, anchor + """
+                ReactionsLayoutInBubble.ReactionButton sofntTarget = null;""", "FR43")
+anchor = "                        toX += reactionButton.drawingImageRect.left;"
+patch(rx, anchor, """                        sofntTarget = reactionButton;
+""" + anchor, "FR43")
+anchor = "                super.dispatchDraw(canvas);\n\n                if ((animationType == SHORT_ANIMATION"
+patch(rx, anchor, """                super.dispatchDraw(canvas);
+                if (sofntBurst != null && sofntTarget != null && !sofntTarget.isTag
+                        && sofntTarget.drawingImageRect.right != 0) {
+                    sofntBurst.draw(canvas, toX + toH * .5f, toY + toH * .5f,
+                            sofntTarget.animatedEmojiDrawable == null ? sofntTarget.imageReceiver
+                                    : sofntTarget.animatedEmojiDrawable.getImageReceiver(),
+                            sofntTarget.lastDrawnTextColor);
+                }
+
+                if ((animationType == SHORT_ANIMATION""", "FR43")
 
 print("prepare: done")
