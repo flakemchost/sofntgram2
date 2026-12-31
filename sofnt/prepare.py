@@ -825,22 +825,6 @@ patch(AL, "        super.attachBaseContext(base);\n",
 patch(AL, "        super.onCreate();\n        if (AppProcess.isPluginAnalyzer()) {",
       "        super.onCreate();\n        if (com.sofnt.messenger.gifts.wasm.app.SofntWasmService.isSandboxProcess()) {\n            return;\n        }\n        if (AppProcess.isPluginAnalyzer()) {",
       "M")
-MFG = "TMessagesProj/src/main/AndroidManifest.xml"
-for service, process in (("SofntWasmService", "sofntwasm"), ("SofntSvgService", "sofntsvg")):
-    mfg = read(MFG)
-    name = "com.sofnt.messenger.gifts.wasm.app." + service
-    if name in mfg:
-        continue
-    head, sep, tail = mfg.rpartition("</application>")
-    if not sep:
-        sys.exit("prepare: no </application> in the manifest")
-    write(MFG, head + f'''    <service
-        android:name="{name}"
-        android:exported="false"
-        android:isolatedProcess="true"
-        android:process=":{process}" />
-
-    ''' + sep + tail)
 
 # FR-43: the short overlay is shared by taps, incoming reactions and the
 # landing phase of a long reaction. Use the current cell, never a recycled one.
@@ -872,5 +856,23 @@ patch(rx, anchor, """                super.dispatchDraw(canvas);
                 }
 
                 if ((animationType == SHORT_ANIMATION""", "FR43")
+
+# Keep the isolated manifest step last for svg_manifest_test.py.
+MFG = "TMessagesProj/src/main/AndroidManifest.xml"
+for service, process in (("SofntWasmService", "sofntwasm"), ("SofntSvgService", "sofntsvg")):
+    mfg = read(MFG)
+    name = "com.sofnt.messenger.gifts.wasm.app." + service
+    if name in mfg:
+        continue
+    head, sep, tail = mfg.rpartition("</application>")
+    if not sep:
+        sys.exit("prepare: no </application> in the manifest")
+    write(MFG, head + f'''    <service
+        android:name="{name}"
+        android:exported="false"
+        android:isolatedProcess="true"
+        android:process=":{process}" />
+
+    ''' + sep + tail)
 
 print("prepare: done")
